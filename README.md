@@ -1,8 +1,6 @@
 # ok-or-error
 
-**Declarative error handling for TypeScript, inspired by Rust's `Result`.** One function, `safe`,
-wraps any call or promise and gives back a value or an error, typed, never thrown: retries and
-error types of your own built in.
+**Declarative error handling for TypeScript, inspired by Rust's `Result`.**
 
 [![npm](https://img.shields.io/npm/v/ok-or-error)](https://www.npmjs.com/package/ok-or-error)
 ![types](https://img.shields.io/badge/types-included-blue)
