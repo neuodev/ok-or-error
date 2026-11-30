@@ -38,6 +38,23 @@ describe("Result.ok", () => {
 		expect(Result.ok(1).unwrapOr(0)).toBe(1);
 	});
 
+	it("maps the value into a new Result, of the type map's function returns", () => {
+		const user = Result.ok({ name: "Ada" });
+
+		// Compiles only because map made a Result<string> of the Result<{ name: string }>.
+		const name: Result<string> = user.map((value) => value.name);
+
+		expect(name.unwrap()).toBe("Ada");
+	});
+
+	it("lets what map's function throws escape", () => {
+		expect(() =>
+			Result.ok(1).map(() => {
+				throw new Error("boom");
+			}),
+		).toThrow("boom");
+	});
+
 	it("gives the value from unwrapOrElse, never calling its function", () => {
 		const fallback = vi.fn(() => 0);
 
@@ -55,6 +72,16 @@ describe("Result.err", () => {
 		expect(result.isOk()).toBe(false);
 		expect(result.err()).toBe(boom);
 		expect(result.ok()).toBeUndefined();
+	});
+
+	it("keeps the same error through map, never calling its function", () => {
+		const boom = new HttpError(404);
+		const double = vi.fn((value: number) => value * 2);
+
+		const mapped = Result.err<number, HttpError>(boom).map(double);
+
+		expect(mapped.err()).toBe(boom);
+		expect(double).not.toHaveBeenCalled();
 	});
 
 	it("gives the fallback from unwrapOr, never throwing", () => {

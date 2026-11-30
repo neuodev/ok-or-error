@@ -20,6 +20,12 @@ export type SafePromise<T, E extends Error = Error> = Promise<Result<T, E>> & {
 	unwrapOrElse<U = T>(fn: (error: E) => U | PromiseLike<U>): Promise<T | U>;
 	/** The value, or undefined on a failure, as Result's ok. */
 	ok(): Promise<T | undefined>;
+	/**
+	 * A SafePromise of what `fn` makes of the value, or of the same failure, as Result's map, so
+	 * calls chain: `await safe(fetchUser(id)).map((user) => user.name).unwrapOr("guest")`. It
+	 * rejects only with what `fn` throws.
+	 */
+	map<U>(fn: (value: T) => U): SafePromise<U, E>;
 };
 
 /**
@@ -58,6 +64,7 @@ export function buildSafePromise<T, E extends Error>(
 		unwrapOrElse: <U = T>(fn: (error: E) => U | PromiseLike<U>) =>
 			settled.then((result) => result.unwrapOrElse(fn)),
 		ok: () => settled.then((result) => result.ok()),
+		map: <U>(fn: (value: T) => U) => buildSafePromise(settled.then((result) => result.map(fn))),
 	});
 }
 

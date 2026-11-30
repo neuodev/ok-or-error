@@ -77,6 +77,18 @@ export class Result<T, E extends Error = Error> {
 	}
 
 	/**
+	 * A Result of what `fn` makes of the value, or the same failure, `fn` never called. What `fn`
+	 * throws escapes, as a panic in Rust's closure would: to catch it, `safe` the call inside.
+	 *   ok(2).map((n) => n * 2)          → ok(4)
+	 *   err(boom).map((n) => n * 2)      → err(boom), fn never called
+	 *   ok(user).map((u) => u.name)      → Result<User> → Result<string>
+	 */
+	map<U>(fn: (value: T) => U): Result<U, E> {
+		if (!this.outcome.ok) return Result.err(this.outcome.error);
+		return Result.ok(fn(this.outcome.value));
+	}
+
+	/**
 	 * The value; undefined on a failure, as Rust's ok gives None. A success whose value is itself
 	 * undefined gives undefined too, so isOk() is what tells them apart:
 	 *   ok(1).ok()          → 1

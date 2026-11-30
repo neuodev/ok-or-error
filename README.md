@@ -207,14 +207,14 @@ When a function's return type doesn't say whether it is a promise (`unknown`, or
 
 ## Design decisions
 
-- **Rust's names.** `isErr`, `ok`, `err`, `unwrap`, `expect`, `unwrapOr`…: Rust's `Result` methods, in camelCase, so
-  they read the same to anyone who knows Rust.
+- **Rust's names.** `isErr`, `ok`, `err`, `unwrap`, `expect`, `unwrapOr`…: Rust's `Result`
+  methods, in camelCase, so they read the same to anyone who knows Rust.
 - **Methods, not a tagged union.** `result.isErr()` narrows like a discriminant, and `unwrap()`
   reads well at a boundary where a failure should just propagate.
 - **One way in.** No `fromPromise`, `fromThrowable` or `tryAsync`: `safe` picks by what it's given.
-- **Small by intent.** No `map`/`andThen` chaining: plain `if` and early returns handle the rest.
-  For a full functional toolkit, reach for [neverthrow](https://github.com/supermacro/neverthrow)
-  or [Effect](https://effect.website).
+- **Rust's `Result`, and no further.** `map` and the rest chain, on a `SafePromise` too:
+  `await safe(fetchUser(id)).map((user) => user.name).unwrapOr("guest")`. Past that (pipelines,
+  dependency injection, an effect system) reach for [Effect](https://effect.website).
 - **The retry policy** follows [Temporal](https://docs.temporal.io/encyclopedia/retry-policies)'s
   field names, so it reads the same across a stack that uses both.
 - **Every failure is retried.** There is no predicate to retry only some errors yet, nor jitter

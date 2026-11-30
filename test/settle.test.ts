@@ -108,6 +108,34 @@ describe("buildSafePromise", () => {
 		expect(fallen).toBe("cached, offline");
 	});
 
+	it("maps in one step, into a SafePromise whose methods chain", async () => {
+		const user = settle(Promise.resolve({ name: "Ada" }), toError);
+
+		const name = user.map((value) => value.name);
+
+		await expect(name.unwrap()).resolves.toBe("Ada");
+		expect((await name).unwrap()).toBe("Ada");
+	});
+
+	it("keeps the same failure through map, never calling its function", async () => {
+		const offline = new Error("offline");
+		const double = vi.fn((value: number) => value * 2);
+
+		const mapped = settle<number, Error>(Promise.reject(offline), toError).map(double);
+
+		expect((await mapped).err()).toBe(offline);
+		await expect(mapped.unwrapOr(0)).resolves.toBe(0);
+		expect(double).not.toHaveBeenCalled();
+	});
+
+	it("rejects with what map's function throws, its only way to reject", async () => {
+		const mapped = settle(Promise.resolve(1), toError).map(() => {
+			throw new Error("boom");
+		});
+
+		await expect(mapped).rejects.toThrow("boom");
+	});
+
 	it("rejects with what unwrapOrElse's function throws, its only way to reject", async () => {
 		const settled = settle(Promise.reject(new Error("offline")), toError);
 
