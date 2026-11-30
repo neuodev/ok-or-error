@@ -38,24 +38,34 @@ pnpm add ok-or-error    # or: npm i ok-or-error / yarn add ok-or-error / bun add
 
 ## Why
 
-`try`/`catch` puts the error out of sight of the type system: `catch (e)` is `unknown`, the happy
-path and the failure are in different blocks, and nothing makes you handle either. Compare:
+Code written in `try`/`catch` blocks is hard to reason about: the logic lives in one place and
+its error handling in another. The `catch` can't tell which line threw, and what it catches is
+`unknown`.
 
 ```ts
-// Before
-let config: Config;
+// Before: which call failed?
 try {
-  config = JSON.parse(text);
-} catch (e) {
-  config = DEFAULTS;
+  const user = await fetchUser(id);
+  const orders = await fetchOrders(user.id);
+  console.log(orders.length);
+} catch (error) {
+  console.error(error); // unknown
 }
-
-// After
-const parsed = safe(() => JSON.parse(text));
-const config = parsed.errored() ? DEFAULTS : parsed.unwrap();
 ```
 
-The failure is a value: you can return it, log it, pass it on, or decide on it later.
+With `safe`, a failure is a value, handled on the line that caused it, so the code reads top to
+bottom, line by line:
+
+```ts
+// After: each line says what it does when it fails
+const user = await safe(fetchUser(id));
+if (user.errored()) return console.error("No user:", user.error().message);
+
+const orders = await safe(fetchOrders(user.unwrap().id));
+if (orders.errored()) return console.error("No orders:", orders.error().message);
+
+console.log(orders.unwrap().length);
+```
 
 ## Usage
 
