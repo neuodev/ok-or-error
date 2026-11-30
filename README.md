@@ -17,8 +17,8 @@ const user = await safe(() => fetchUser(id), "3x/500ms/2/5s");
 //                                            │  └─ initialInterval: wait 500ms after the 1st failure
 //                                            └─ maximumAttempts: try 3 times in all
 
-if (user.errored()) return log.warn(user.error().message); // error() is an Error here
-render(user.unwrap());
+if (user.errored()) console.error(user.error().message); // the last failure, an Error
+else console.log(user.unwrap().name); // the User fetchUser resolved to
 ```
 
 - **One function.** Calls, promises, sync or async: `safe` tells them apart and its return type
