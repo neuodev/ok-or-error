@@ -1,0 +1,98 @@
+import { buildEager, buildFlaky } from "@test/flaky";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type RetryPolicy, retry, retryInterval } from "@/retry";
+
+/** Three attempts, 500 ms after the first failure, doubling, up to 5 s. */
+const POLICY: RetryPolicy = {
+	maximumAttempts: 3,
+	initialInterval: "500ms",
+	backoffCoefficient: 2,
+	maximumInterval: "5s",
+};
+
+describe("retry", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("tries again after each wait, growing, and gives the first success", async () => {
+		const flaky = buildFlaky(2);
+
+		const retried = retry(flaky.fn, POLICY);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(flaky.calls.count).toBe(1);
+		// The 1st wait: 500 ms.
+		await vi.advanceTimersByTimeAsync(499);
+		expect(flaky.calls.count).toBe(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(flaky.calls.count).toBe(2);
+		// The 2nd wait: 500 × 2 = 1,000 ms.
+		await vi.advanceTimersByTimeAsync(999);
+		expect(flaky.calls.count).toBe(2);
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect((await retried).unwrap()).toBe("done");
+		expect(flaky.calls.count).toBe(3);
+	});
+
+	it("gives the last failure once the attempts run out", async () => {
+		const flaky = buildFlaky(5);
+
+		const retried = retry(flaky.fn, POLICY);
+		await vi.advanceTimersByTimeAsync(500 + 1_000);
+
+		expect((await retried).error()?.message).toBe("failure 3");
+		expect(flaky.calls.count).toBe(3);
+	});
+
+	it("waits for nothing when it succeeds at once, or has one attempt only", async () => {
+		const once = buildFlaky(1);
+
+		expect((await retry(buildFlaky(0).fn, POLICY)).unwrap()).toBe("done");
+		expect((await retry(once.fn, { ...POLICY, maximumAttempts: 1 })).errored()).toBe(true);
+		expect(once.calls.count).toBe(1);
+	});
+
+	it("tries again after a throw before the promise exists", async () => {
+		const eager = buildEager(1);
+
+		const retried = retry(eager.fn, POLICY);
+		await vi.advanceTimersByTimeAsync(500);
+
+		expect((await retried).unwrap()).toBe("done");
+		expect(eager.calls.count).toBe(2);
+	});
+
+	it("unwraps in one step", async () => {
+		const unwrapped = retry(buildFlaky(1).fn, POLICY).unwrap();
+		await vi.advanceTimersByTimeAsync(500);
+
+		await expect(unwrapped).resolves.toBe("done");
+	});
+});
+
+describe("retryInterval", () => {
+	it("grows the first wait by the coefficient each failure, held at the maximum", () => {
+		const policy: RetryPolicy = { ...POLICY, maximumAttempts: 10 };
+
+		// 500 × 2⁰, × 2¹, × 2², × 2³ = 4,000, × 2⁴ = 8,000 held at 5,000.
+		expect([1, 2, 3, 4, 5].map((attempt) => retryInterval({ policy, attempt }))).toEqual([
+			500, 1_000, 2_000, 4_000, 5_000,
+		]);
+	});
+
+	it("waits the same each time with a coefficient of 1, and takes milliseconds as numbers", () => {
+		const policy: RetryPolicy = {
+			maximumAttempts: 5,
+			initialInterval: 2_000,
+			backoffCoefficient: 1,
+			maximumInterval: 2_000,
+		};
+
+		expect([1, 4].map((attempt) => retryInterval({ policy, attempt }))).toEqual([2_000, 2_000]);
+	});
+});
