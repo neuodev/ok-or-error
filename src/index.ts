@@ -1,5 +1,5 @@
 /**
- * maybe-error: failures as values instead of `try`/`catch`. `safe` takes a promise or a function, and
+ * ok-or-error: failures as values instead of `try`/`catch`. `safe` takes a promise or a function, and
  * optionally a retry policy, and gives a Result, or a promise of one that never rejects:
  *
  *   const parsed = safe(() => JSON.parse(text));     → Result, at once

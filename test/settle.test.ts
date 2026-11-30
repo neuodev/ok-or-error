@@ -60,7 +60,7 @@ describe("settle", () => {
 
 	it("settles Node's own promises, keeping the Error Node gave", async () => {
 		const slept = await settle(wait(10, "slept"));
-		const read = await settle(readFile("/maybe-error/no/such/file"));
+		const read = await settle(readFile("/ok-or-error/no/such/file"));
 
 		expect(slept.unwrap()).toBe("slept");
 		expect(read.error()).toMatchObject({ code: "ENOENT" });

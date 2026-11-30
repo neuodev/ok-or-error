@@ -1,5 +1,5 @@
 {
-	"name": "maybe-error",
+	"name": "ok-or-error",
 	"version": "0.1.0",
 	"description": "Failures as values instead of try/catch: one function, safe, typed by what it is given, with retries.",
 	"type": "module",
