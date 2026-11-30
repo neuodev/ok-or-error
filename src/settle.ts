@@ -32,6 +32,10 @@ export type SafePromise<T, E extends Error = Error> = Promise<Result<T, E>> & {
 	inspect(fn: (value: T) => void): SafePromise<T, E>;
 	/** Calls `fn` with the error, on a failure only, as Result's inspectErr; it chains as map does. */
 	inspectErr(fn: (error: E) => void): SafePromise<T, E>;
+	/** Whether it succeeded with a value `fn` says yes to, as Result's isOkAnd. */
+	isOkAnd(fn: (value: T) => boolean): Promise<boolean>;
+	/** Whether it failed with an error `fn` says yes to, as Result's isErrAnd. */
+	isErrAnd(fn: (error: E) => boolean): Promise<boolean>;
 };
 
 /**
@@ -77,6 +81,8 @@ export function buildSafePromise<T, E extends Error>(
 			buildSafePromise(settled.then((result) => result.inspect(fn))),
 		inspectErr: (fn: (error: E) => void) =>
 			buildSafePromise(settled.then((result) => result.inspectErr(fn))),
+		isOkAnd: (fn: (value: T) => boolean) => settled.then((result) => result.isOkAnd(fn)),
+		isErrAnd: (fn: (error: E) => boolean) => settled.then((result) => result.isErrAnd(fn)),
 	});
 }
 

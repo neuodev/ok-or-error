@@ -140,6 +140,31 @@ export class Result<T, E extends Error = Error> {
 		return this.outcome.error;
 	}
 
+	/**
+	 * Whether it succeeded with a value `fn` says yes to; `fn` is never called on a failure. A type
+	 * predicate, so ok() is then a T, narrowing to OkAnd rather than Ok, for its false to leave a
+	 * Result already known to be Ok as it is (OkAnd):
+	 *   ok(2).isOkAnd((n) => n > 1)      → true, ok() then a number
+	 *   ok(0).isOkAnd((n) => n > 1)      → false
+	 *   err(boom).isOkAnd((n) => n > 1)  → false, fn never called
+	 */
+	isOkAnd(fn: (value: T) => boolean): this is OkAnd<T, E> {
+		if (!this.outcome.ok) return false;
+		return fn(this.outcome.value);
+	}
+
+	/**
+	 * Whether it failed with an error `fn` says yes to; `fn` is never called on a success. A type
+	 * predicate, so err() is then an E, narrowing to ErrAnd as isOkAnd does to OkAnd:
+	 *   err(new HttpError(404)).isErrAnd((e) => e.status === 404)  → true, err() then an HttpError
+	 *   err(new HttpError(500)).isErrAnd((e) => e.status === 404)  → false
+	 *   ok(user).isErrAnd((e) => e.status === 404)                 → false, fn never called
+	 */
+	isErrAnd(fn: (error: E) => boolean): this is ErrAnd<T, E> {
+		if (this.outcome.ok) return false;
+		return fn(this.outcome.error);
+	}
+
 	/** Whether it failed: a type predicate, so err() is then an E, and ok() undefined. */
 	isErr(): this is Err<T, E> {
 		return !this.outcome.ok;
@@ -161,6 +186,28 @@ export interface Err<T, E extends Error = Error> extends Result<T, E> {
 export interface Ok<T, E extends Error = Error> extends Result<T, E> {
 	ok(): T;
 	err(): undefined;
+}
+
+/**
+ * The mark OkAnd and ErrAnd carry, in types only: no Result holds it when the code runs. A symbol, so
+ * no code can read it as a field.
+ */
+declare const tested: unique symbol;
+
+/**
+ * A Result known to have succeeded with a value isOkAnd's test said yes to: an Ok, ok() a T. It
+ * carries a mark a plain Ok lacks, as TypeScript narrows a predicate's false by dropping whatever is
+ * already of its type: were isOkAnd's type Ok, its false would turn an Ok, known from isOk(), into
+ * never; an Ok is no OkAnd, so it stays an Ok.
+ *   if (!result.isOk()) return;  if (result.isOkAnd((n) => n > 1)) return;  result.ok() → a T
+ */
+export interface OkAnd<T, E extends Error = Error> extends Ok<T, E> {
+	readonly [tested]: true;
+}
+
+/** A Result known to have failed with an error isErrAnd's test said yes to, marked as OkAnd is. */
+export interface ErrAnd<T, E extends Error = Error> extends Err<T, E> {
+	readonly [tested]: true;
 }
 
 /**

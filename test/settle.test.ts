@@ -170,6 +170,16 @@ describe("buildSafePromise", () => {
 		expect(missed).not.toHaveBeenCalled();
 	});
 
+	it("tests the value or the error in one step", async () => {
+		const succeeded = settle(Promise.resolve(2), toError);
+		const failed = settle(Promise.reject(new HttpError(404)), toHttpError);
+
+		await expect(succeeded.isOkAnd((n) => n > 1)).resolves.toBe(true);
+		await expect(succeeded.isErrAnd(() => true)).resolves.toBe(false);
+		await expect(failed.isErrAnd((error) => error.status === 404)).resolves.toBe(true);
+		await expect(failed.isOkAnd(() => true)).resolves.toBe(false);
+	});
+
 	it("rejects with what map's function throws, its only way to reject", async () => {
 		const mapped = settle(Promise.resolve(1), toError).map(() => {
 			throw new Error("boom");

@@ -81,6 +81,37 @@ describe("Result.ok", () => {
 		expect(value).toBe(42);
 	});
 
+	it("says whether its value passes isOkAnd's test", () => {
+		expect(Result.ok(2).isOkAnd((n) => n > 1)).toBe(true);
+		expect(Result.ok(0).isOkAnd((n) => n > 1)).toBe(false);
+	});
+
+	it("narrows ok() to the value once isOkAnd() says yes", () => {
+		const result = Result.ok<number>(2);
+
+		if (!result.isOkAnd((n) => n > 1)) throw new Error("expected a success over 1");
+		// Compiles only because isOkAnd() narrowed ok() to number.
+		const value: number = result.ok();
+		expect(value).toBe(2);
+	});
+
+	it("keeps isOk()'s narrowing when isOkAnd says no", () => {
+		const result = Result.ok<number>(0);
+
+		if (!result.isOk()) throw new Error("expected a success");
+		if (result.isOkAnd((n) => n > 1)) throw new Error("expected a success of 1 or less");
+		// Compiles only because isOkAnd's false left the Ok as it was, not never (OkAnd).
+		const value: number = result.ok();
+		expect(value).toBe(0);
+	});
+
+	it("says no from isErrAnd on a success, never calling its function", () => {
+		const test = vi.fn(() => true);
+
+		expect(Result.ok(1).isErrAnd(test)).toBe(false);
+		expect(test).not.toHaveBeenCalled();
+	});
+
 	it("lets what map's function throws escape", () => {
 		expect(() =>
 			Result.ok(1).map(() => {
@@ -163,6 +194,41 @@ describe("Result.err", () => {
 				throw new Error("no log");
 			}),
 		).toThrow("no log");
+	});
+
+	it("says whether its error passes isErrAnd's test, given as the error's own type", () => {
+		const missing = Result.err<number, HttpError>(new HttpError(404));
+		const broken = Result.err<number, HttpError>(new HttpError(500));
+
+		// Compiles only because the test is given an HttpError, whose status an Error lacks.
+		expect(missing.isErrAnd((error) => error.status === 404)).toBe(true);
+		expect(broken.isErrAnd((error) => error.status === 404)).toBe(false);
+	});
+
+	it("narrows err() to the error once isErrAnd() says yes", () => {
+		const missing = Result.err<number, HttpError>(new HttpError(404));
+
+		if (!missing.isErrAnd((error) => error.status === 404)) throw new Error("expected a 404");
+		// Compiles only because isErrAnd() narrowed err() to HttpError.
+		const status: number = missing.err().status;
+		expect(status).toBe(404);
+	});
+
+	it("keeps isErr()'s narrowing when isErrAnd says no", () => {
+		const broken = Result.err<number, HttpError>(new HttpError(500));
+
+		if (!broken.isErr()) throw new Error("expected a failure");
+		if (broken.isErrAnd((error) => error.status === 404)) throw new Error("expected no 404");
+		// Compiles only because isErrAnd's false left the Err as it was, not never (ErrAnd).
+		const status: number = broken.err().status;
+		expect(status).toBe(500);
+	});
+
+	it("says no from isOkAnd on a failure, never calling its function", () => {
+		const test = vi.fn(() => true);
+
+		expect(Result.err(new Error("boom")).isOkAnd(test)).toBe(false);
+		expect(test).not.toHaveBeenCalled();
 	});
 
 	it("gives the fallback from unwrapOr, never throwing", () => {
