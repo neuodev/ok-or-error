@@ -137,6 +137,13 @@ describe("Result.ok", () => {
 		expect(error).toBeInstanceOf(DbError);
 	});
 
+	it("keeps the same value through orElse, never calling its function", () => {
+		const recover = vi.fn(() => Result.ok(0));
+
+		expect(Result.ok(1).orElse(recover).unwrap()).toBe(1);
+		expect(recover).not.toHaveBeenCalled();
+	});
+
 	it("lets what map's function throws escape", () => {
 		expect(() =>
 			Result.ok(1).map(() => {
@@ -182,6 +189,28 @@ describe("Result.err", () => {
 
 		expect(chained.err()).toBe(boom);
 		expect(next).not.toHaveBeenCalled();
+	});
+
+	it("recovers with the Result orElse's function gives for the error", () => {
+		const offline = new Error("offline");
+		const seen = vi.fn((error: Error) => Result.ok(`cached, ${error.message}`));
+
+		expect(Result.err<string>(offline).orElse(seen).unwrap()).toBe("cached, offline");
+		expect(seen).toHaveBeenCalledWith(offline);
+	});
+
+	it("types orElse's Result with the recovery's value and error", () => {
+		const offline = Result.err<number>(new Error("offline"));
+
+		const recovered = offline.orElse((error) =>
+			Result.err<null, HttpError>(new HttpError(503, { cause: error })),
+		);
+
+		// Compiles only because the value is number | null, and the error the recovery's HttpError.
+		const value: number | null | undefined = recovered.ok();
+		const status: number | undefined = recovered.err()?.status;
+		expect(value).toBeUndefined();
+		expect(status).toBe(503);
 	});
 
 	it("maps the error into a new Result, of the Error type mapErr's function returns", () => {

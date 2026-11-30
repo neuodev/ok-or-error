@@ -35,6 +35,15 @@ export type SafePromise<T, E extends Error = Error> = Promise<Result<T, E>> & {
 	andThen<U, F extends Error = E>(
 		fn: (value: T) => Result<U, F> | PromiseLike<Result<U, F>>,
 	): SafePromise<U, E | F>;
+	/**
+	 * A SafePromise of the Result `fn` gives for the error, as Result's orElse, `fn` free to give a
+	 * SafePromise, as andThen's is:
+	 *   await safe(fetchUser(id)).orElse(() => safe(readCachedUser(id))).unwrap()
+	 * It rejects only with what `fn` throws, or a promise it gives rejects with.
+	 */
+	orElse<U = T, F extends Error = E>(
+		fn: (error: E) => Result<U, F> | PromiseLike<Result<U, F>>,
+	): SafePromise<T | U, F>;
 	/** A SafePromise of what `fn` makes of the error, as Result's mapErr; it chains as map does. */
 	mapErr<F extends Error>(fn: (error: E) => F): SafePromise<T, F>;
 	/** Calls `fn` with the value, on a success only, as Result's inspect; it chains as map does. */
@@ -86,6 +95,9 @@ export function buildSafePromise<T, E extends Error>(
 		map: <U>(fn: (value: T) => U) => buildSafePromise(settled.then((result) => result.map(fn))),
 		andThen: <U, F extends Error = E>(fn: (value: T) => Result<U, F> | PromiseLike<Result<U, F>>) =>
 			buildSafePromise(settled.then<Result<U, E | F>>((result) => chainStep(result, fn))),
+		orElse: <U = T, F extends Error = E>(
+			fn: (error: E) => Result<U, F> | PromiseLike<Result<U, F>>,
+		) => buildSafePromise(settled.then<Result<T | U, F>>((result) => recoverStep(result, fn))),
 		mapErr: <F extends Error>(fn: (error: E) => F) =>
 			buildSafePromise(settled.then((result) => result.mapErr(fn))),
 		inspect: (fn: (value: T) => void) =>
@@ -110,6 +122,20 @@ function chainStep<T, U, E extends Error, F extends Error>(
 ): Result<U, E | F> | PromiseLike<Result<U, F>> {
 	if (result.isErr()) return Result.err<U, E | F>(result.err());
 	return fn(result.unwrap());
+}
+
+/**
+ * A SafePromise's orElse step, once its Result is settled: the same success, `fn` never called, or
+ * what `fn` gives for the error, a Result or a promise of one, which the then() it runs in awaits:
+ *   ok(user),     fn  → ok(user)
+ *   err(offline), fn → safe(readCachedUser(id))  → that SafePromise, awaited to its Result
+ */
+function recoverStep<T, U, E extends Error, F extends Error>(
+	result: Result<T, E>,
+	fn: (error: E) => Result<U, F> | PromiseLike<Result<U, F>>,
+): Result<T | U, F> | PromiseLike<Result<U, F>> {
+	if (result.isErr()) return fn(result.err());
+	return Result.ok<T | U, F>(result.unwrap());
 }
 
 /** Awaits the promise into a Result: its value, or what it rejected with, as `convert` makes it. */

@@ -214,6 +214,23 @@ describe("buildSafePromise", () => {
 		expect(second).toBeInstanceOf(DbError);
 	});
 
+	it("recovers in one step, awaiting the SafePromise orElse's function gives", async () => {
+		const recovered = settle<string, Error>(Promise.reject(new Error("offline")), toError).orElse(
+			(error) => settle(Promise.resolve(`cached, ${error.message}`), toError),
+		);
+
+		await expect(recovered.unwrap()).resolves.toBe("cached, offline");
+	});
+
+	it("keeps the same value through orElse, never calling its function", async () => {
+		const recover = vi.fn(() => Result.ok(0));
+
+		const kept = settle(Promise.resolve(1), toError).orElse(recover);
+
+		await expect(kept.unwrap()).resolves.toBe(1);
+		expect(recover).not.toHaveBeenCalled();
+	});
+
 	it("rejects with what andThen's function throws, its only way to reject", async () => {
 		const chained = settle(Promise.resolve(1), toError).andThen(() => {
 			throw new Error("boom");

@@ -103,6 +103,21 @@ export class Result<T, E extends Error = Error> {
 	}
 
 	/**
+	 * The Result `fn` gives for the error, or the same success, `fn` never called: a way to recover
+	 * that can fail too, as andThen is for the value. Unlike Rust's, the recovered value may be of
+	 * another type, the Result's then either: `Result<User>` recovered with a `Result<null>` gives
+	 * `Result<User | null>`. Its error is the recovery's: what failed before is handled. What `fn`
+	 * throws escapes:
+	 *   err(offline).orElse(() => safe(() => readCache(id)))  → readCache's Result
+	 *   err(offline).orElse((e) => err(new HttpError(503, { cause: e })))  → err(HttpError 503)
+	 *   ok(user).orElse(() => ok(guest))                        → ok(user), fn never called
+	 */
+	orElse<U = T, F extends Error = E>(fn: (error: E) => Result<U, F>): Result<T | U, F> {
+		if (this.outcome.ok) return Result.ok<T | U, F>(this.outcome.value);
+		return fn(this.outcome.error);
+	}
+
+	/**
 	 * A Result of what `fn` makes of the error, or the same success, `fn` never called. Unlike Rust's,
 	 * the new error must be an Error too, as every Result's is. What `fn` throws escapes:
 	 *   err(reset).mapErr((e) => new HttpError(503, { cause: e }))  → err(HttpError 503)
