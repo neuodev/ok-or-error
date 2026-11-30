@@ -14,7 +14,7 @@
  * Its errors are Errors. `createSafe` makes a `safe` whose errors are of a type of your own, one per
  * kind of failure (HttpError, DbError…), from a function turning what was thrown into one.
  */
-import type { RetryPolicy, RetryShorthand } from "@/policy";
+import type { RetryPolicy, RetryPolicyShorthand } from "@/policy";
 import { type Convert, type Result, toError } from "@/result";
 import { retry } from "@/retry";
 import { isThenable, type SafePromise, settle, settleCall } from "@/settle";
@@ -54,7 +54,7 @@ export type Safe<E extends Error> = {
 	 *   3 attempts: fails three times      → the third failure, after the same two waits
 	 *   1 attempt: fails                   → that failure, at once
 	 */
-	<T>(fn: () => PromiseLike<T>, policy: RetryPolicy | RetryShorthand): SafePromise<T, E>;
+	<T>(fn: () => PromiseLike<T>, policy: RetryPolicy | RetryPolicyShorthand): SafePromise<T, E>;
 };
 
 /**
@@ -74,11 +74,11 @@ export function createSafe<E extends Error>(convert: Convert<E>): Safe<E> {
 	function safe<R>(fn: () => R): SafeOf<R, E>;
 	function safe<T>(
 		fn: () => PromiseLike<T>,
-		policy: RetryPolicy | RetryShorthand,
+		policy: RetryPolicy | RetryPolicyShorthand,
 	): SafePromise<T, E>;
 	function safe(
 		input: PromiseLike<unknown> | (() => unknown),
-		policy?: RetryPolicy | RetryShorthand,
+		policy?: RetryPolicy | RetryPolicyShorthand,
 	): unknown {
 		/** A promise has already started, so it can only be settled; what is left is a function. */
 		if (isThenable(input)) return settle(input, convert);

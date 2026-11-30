@@ -31,7 +31,7 @@ export type RetryPolicy = {
  *     held at 2, so 2 min after each of the 2nd to 4th
  *   "3/500ms/2/5s" → the same as { maximumAttempts: 3, initialInterval: "500ms", … }
  */
-export type RetryShorthand = `${number}/${DurationText}/${number}/${DurationText}`;
+export type RetryPolicyShorthand = `${number}/${DurationText}/${number}/${DurationText}`;
 
 /** What separates a shorthand's parts: "5/1m/2/2m". */
 const SHORTHAND_SEPARATOR = "/";
@@ -48,7 +48,7 @@ const SHORTHAND_PARTS = 4;
  *   { …, initialInterval: "soon" } → throws Error('Not a duration: "soon"')
  *   "5/1m/2"                       → throws Error('Not a retry policy: "5/1m/2"')
  */
-export function readPolicy(policy: RetryPolicy | RetryShorthand): RetryPolicy {
+export function readPolicy(policy: RetryPolicy | RetryPolicyShorthand): RetryPolicy {
 	const full = typeof policy === "string" ? readShorthand(policy) : policy;
 	return {
 		maximumAttempts: full.maximumAttempts,

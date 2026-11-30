@@ -2,7 +2,7 @@
  * Trying a call again after it fails, waiting longer each time, as its retry policy says
  * (src/policy.ts): what `safe` does when given a function and a policy.
  */
-import { computeWait, type RetryPolicy, type RetryShorthand, readPolicy } from "@/policy";
+import { computeWait, type RetryPolicy, type RetryPolicyShorthand, readPolicy } from "@/policy";
 import type { Convert, Result } from "@/result";
 import { attachUnwrap, type SafePromise, settleCall } from "@/settle";
 import { sleep } from "@/time";
@@ -18,7 +18,7 @@ import { sleep } from "@/time";
  */
 export function retry<E extends Error>(
 	fn: () => unknown,
-	policy: RetryPolicy | RetryShorthand,
+	policy: RetryPolicy | RetryPolicyShorthand,
 	convert: Convert<E>,
 ): SafePromise<unknown, E> {
 	const read = readPolicy(policy);
