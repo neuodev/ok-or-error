@@ -67,7 +67,7 @@ export type Safe<E extends Error> = {
  *     thrown instanceof HttpError ? thrown : new HttpError(500, { cause: thrown }),
  *   );
  *   const user = await safeHttp(fetchUser(id));   → Result<User, HttpError>
- *   if (user.errored()) user.error().status;      → 404, 500…
+ *   if (user.isErr()) user.err().status;          → 404, 500…
  */
 export function createSafe<E extends Error>(convert: Convert<E>): Safe<E> {
 	function safe<T>(promise: PromiseLike<T>): SafePromise<T, E>;

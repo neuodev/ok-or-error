@@ -8,7 +8,9 @@ import { type Convert, Result } from "@/result";
 /** Awaited, a Result, as it never rejects; or unwrapped in one step with `await safe(p).unwrap()`. */
 export type SafePromise<T, E extends Error = Error> = Promise<Result<T, E>> & {
 	/** The value, or a rejection with the error, as Result's unwrap. */
-	unwrap(message?: string): Promise<T>;
+	unwrap(): Promise<T>;
+	/** The value, or a rejection with Error(message), the error its cause, as Result's expect. */
+	expect(message: string): Promise<T>;
 };
 
 /**
@@ -29,19 +31,20 @@ export function settle<T, E extends Error>(
 	promise: PromiseLike<T>,
 	convert: Convert<E>,
 ): SafePromise<T, E> {
-	return attachUnwrap(settleToResult(promise, convert));
+	return buildSafePromise(settleToResult(promise, convert));
 }
 
 /**
- * A promise of a Result as a SafePromise, by attaching `unwrap`. Attached rather than subclassing
- * Promise, whose then() would construct the subclass, and made on call, so a result nobody unwraps
- * never becomes an unhandled rejection.
+ * A promise of a Result as a SafePromise, by attaching Result's methods, each awaiting the Result
+ * first. Attached rather than subclassing Promise, whose then() would construct the subclass, and
+ * made on call, so a result nobody unwraps never becomes an unhandled rejection.
  */
-export function attachUnwrap<T, E extends Error>(
+export function buildSafePromise<T, E extends Error>(
 	settled: Promise<Result<T, E>>,
 ): SafePromise<T, E> {
 	return Object.assign(settled, {
-		unwrap: (message?: string) => settled.then((result) => result.unwrap(message)),
+		unwrap: () => settled.then((result) => result.unwrap()),
+		expect: (message: string) => settled.then((result) => result.expect(message)),
 	});
 }
 
@@ -81,8 +84,8 @@ export function settleCall<E extends Error>(
 /**
  * A failed Result that also awaits like a promise. A function that throws before returning has not
  * said whether it would have returned a promise, so this answers both callers: one reading the Result,
- * and one awaiting it or calling `.then`, who gets a plain Result. Its `unwrap` throws at once, which in
- * `await safe(fn).unwrap()` is the same as a rejection.
+ * and one awaiting it or calling `.then`, who gets a plain Result. Its `unwrap` and `expect` throw at
+ * once, which in `await safe(fn).unwrap()` is the same as a rejection.
  */
 function buildFailure<E extends Error>(error: E): Result<never, E> {
 	const settled = Promise.resolve(Result.err<never, E>(error));

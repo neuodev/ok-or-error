@@ -44,8 +44,9 @@
   `vitest.config.ts`.
 - A function's name starts with a verb and says clearly what it does: `settleCall`, `computeWait`,
   `buildFailure`, `toMs`; never a bare noun (`retryInterval`, `msOf`) or a vague verb (`attempt`,
-  `keep`). Predicates read as questions (`isThenable`, `errored`). `safe` is the one exception: the
-  package's name for itself.
+  `keep`). Predicates read as questions (`isThenable`, `isErr`). Two exceptions: `safe`, the
+  package's name for itself, and `Result`'s methods, named as Rust's are, in camelCase (`err`,
+  `unwrapOr`), so they read the same to anyone who knows Rust.
 - Fields, parameters and options are named with one word when one says it; the type or object
   carries the context: an edit is `{ old, new, all: true }`, not `{ oldText, newText, replaceAll: true }`.
   When one word can't say it, nest the fields that share a word under it:
@@ -87,7 +88,7 @@
   `const` named for what it answers, and the `if` or ternary reads that name:
   `const applied = state.apply(signal, payload); if (!applied) log.info(…);`, never
   `if (!state.apply(signal, payload))`. A check that only reads a value (`isThenable(value)`,
-  `result.errored()`) may stay inline.
+  `result.isErr()`) may stay inline.
 - No placeholder fallbacks (`?? ""`, `|| 0`) to paper over a missing value. Handle the missing case
   explicitly, or return `null` and let the caller decide.
 - No ad-hoc `try`/`catch` outside `src/settle.ts`, the one place that turns throws into Results:

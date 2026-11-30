@@ -4,7 +4,7 @@
  */
 import { computeWait, type RetryPolicy, type RetryPolicyShorthand, readPolicy } from "@/policy";
 import type { Convert, Result } from "@/result";
-import { attachUnwrap, type SafePromise, settleCall } from "@/settle";
+import { buildSafePromise, type SafePromise, settleCall } from "@/settle";
 import { sleep } from "@/time";
 
 /**
@@ -22,7 +22,7 @@ export function retry<E extends Error>(
 	convert: Convert<E>,
 ): SafePromise<unknown, E> {
 	const read = readPolicy(policy);
-	return attachUnwrap(makeAttempts({ fn, policy: read, convert, attempt: 1 }));
+	return buildSafePromise(makeAttempts({ fn, policy: read, convert, attempt: 1 }));
 }
 
 /**
@@ -45,7 +45,7 @@ async function makeAttempts<E extends Error>({
 	attempt: number;
 }): Promise<Result<unknown, E>> {
 	const result = await settleCall(fn, convert);
-	const last = result.succeeded() || attempt >= policy.maximumAttempts;
+	const last = result.isOk() || attempt >= policy.maximumAttempts;
 	if (last) return result;
 
 	await sleep(computeWait({ policy, attempt }));

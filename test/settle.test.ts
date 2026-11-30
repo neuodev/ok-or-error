@@ -3,7 +3,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { HttpError, toHttpError } from "@test/errors";
 import { describe, expect, it, vi } from "vitest";
 import { type Result, toError } from "@/result";
-import { attachUnwrap, isThenable, type SafePromise, settle, settleCall } from "@/settle";
+import { buildSafePromise, isThenable, type SafePromise, settle, settleCall } from "@/settle";
 
 describe("isThenable", () => {
 	it("knows a promise, and anything else with a then() to call", () => {
@@ -41,13 +41,13 @@ describe("settle", () => {
 	it("resolves to a failure with what the promise rejected with, never rejecting", async () => {
 		const result = await settle(Promise.reject(new Error("no")), toError);
 
-		expect(result.error()?.message).toBe("no");
+		expect(result.err()?.message).toBe("no");
 	});
 
 	it("turns a rejection with a non-Error into an Error, keeping it as the cause", async () => {
 		const result = await settle(Promise.reject("a string"), toError);
 
-		expect(result.error()).toMatchObject({ message: "a string", cause: "a string" });
+		expect(result.err()).toMatchObject({ message: "a string", cause: "a string" });
 	});
 
 	it("converts the rejection with the converter given, once", async () => {
@@ -56,15 +56,15 @@ describe("settle", () => {
 
 		const result = await settle(Promise.reject(reset), convert);
 
-		expect(result.error()).toBeInstanceOf(HttpError);
-		expect(result.error()).toMatchObject({ status: 500, cause: reset });
+		expect(result.err()).toBeInstanceOf(HttpError);
+		expect(result.err()).toMatchObject({ status: 500, cause: reset });
 		expect(convert).toHaveBeenCalledOnce();
 	});
 
 	it("unwraps in one step: the value, or a rejection with the error or the message", async () => {
 		await expect(settle(Promise.resolve(1), toError).unwrap()).resolves.toBe(1);
 		await expect(settle(Promise.reject(new Error("no")), toError).unwrap()).rejects.toThrow("no");
-		await expect(settle(Promise.reject(new Error("no")), toError).unwrap("saving")).rejects.toThrow(
+		await expect(settle(Promise.reject(new Error("no")), toError).expect("saving")).rejects.toThrow(
 			"saving",
 		);
 	});
@@ -74,7 +74,7 @@ describe("settle", () => {
 		const read = await settle(readFile("/ok-or-error/no/such/file"), toError);
 
 		expect(slept.unwrap()).toBe("slept");
-		expect(read.error()).toMatchObject({ code: "ENOENT" });
+		expect(read.err()).toMatchObject({ code: "ENOENT" });
 	});
 
 	it("settles a thenable that is not a Promise", async () => {
@@ -85,14 +85,15 @@ describe("settle", () => {
 	});
 });
 
-describe("attachUnwrap", () => {
+describe("buildSafePromise", () => {
 	it("makes a promise of a Result unwrap in one step, keeping it the same promise", async () => {
 		const settled = Promise.resolve(toResult(settleCall(() => 1, toError)));
 
-		const safePromise = attachUnwrap(settled);
+		const safePromise = buildSafePromise(settled);
 
 		expect(safePromise).toBe(settled);
 		await expect(safePromise.unwrap()).resolves.toBe(1);
+		await expect(safePromise.expect("counting")).resolves.toBe(1);
 	});
 });
 
@@ -119,8 +120,8 @@ describe("settleCall", () => {
 	it("gives a failed Result for a throw, readable at once", () => {
 		const result = toResult(settleCall(throwsFirst, toError));
 
-		expect(result.errored()).toBe(true);
-		expect(result.error()?.message).toBe("now");
+		expect(result.isErr()).toBe(true);
+		expect(result.err()?.message).toBe("now");
 	});
 
 	it("turns a thrown non-Error into an Error, keeping it as the cause", () => {
@@ -130,21 +131,21 @@ describe("settleCall", () => {
 			}, toError),
 		);
 
-		expect(result.error()).toMatchObject({ message: "a string", cause: "a string" });
+		expect(result.err()).toMatchObject({ message: "a string", cause: "a string" });
 	});
 
 	it("converts a throw, or a rejection, with the converter given", async () => {
 		const thrown = toResult(settleCall(throwsFirst, toHttpError));
 		const rejected = await settleCall(() => Promise.reject(new HttpError(404)), toHttpError);
 
-		expect(thrown.error()).toMatchObject({ status: 500 });
-		expect(rejected.error()).toMatchObject({ status: 404 });
+		expect(thrown.err()).toMatchObject({ status: 500 });
+		expect(rejected.err()).toMatchObject({ status: 404 });
 	});
 
 	it("gives a plain Result for a throw when awaited, as a promise would", async () => {
 		const result = await settleCall(throwsFirst, toError);
 
-		expect(result.error()?.message).toBe("now");
+		expect(result.err()?.message).toBe("now");
 		expect("then" in result).toBe(false);
 	});
 });

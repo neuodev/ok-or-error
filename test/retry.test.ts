@@ -48,7 +48,7 @@ describe("retry", () => {
 		const retried = retry(flaky.fn, POLICY, toError);
 		await vi.advanceTimersByTimeAsync(500 + 1_000);
 
-		expect((await retried).error()?.message).toBe("failure 3");
+		expect((await retried).err()?.message).toBe("failure 3");
 		expect(flaky.calls.count).toBe(3);
 	});
 
@@ -58,7 +58,7 @@ describe("retry", () => {
 
 		const retried = retry(flaky.fn, POLICY, convert);
 		await vi.advanceTimersByTimeAsync(500 + 1_000);
-		const error = (await retried).error();
+		const error = (await retried).err();
 
 		expect(error).toBeInstanceOf(HttpError);
 		expect(error?.cause).toMatchObject({ message: "failure 3" });
@@ -69,7 +69,7 @@ describe("retry", () => {
 		const once = buildFlaky(1);
 
 		expect((await retry(buildFlaky(0).fn, POLICY, toError)).unwrap()).toBe("done");
-		expect((await retry(once.fn, { ...POLICY, maximumAttempts: 1 }, toError)).errored()).toBe(true);
+		expect((await retry(once.fn, { ...POLICY, maximumAttempts: 1 }, toError)).isErr()).toBe(true);
 		expect(once.calls.count).toBe(1);
 	});
 

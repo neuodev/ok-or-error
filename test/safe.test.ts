@@ -9,7 +9,7 @@ describe("safe, given a function", () => {
 	it("returns the value of a function that succeeds, at once", () => {
 		const result = safe(() => 42);
 
-		expect(result.succeeded()).toBe(true);
+		expect(result.isOk()).toBe(true);
 		expect(result.unwrap()).toBe(42);
 	});
 
@@ -18,9 +18,9 @@ describe("safe, given a function", () => {
 			throw new Error("boom");
 		});
 
-		expect(result.errored()).toBe(true);
-		expect(result.error()?.message).toBe("boom");
-		expect(() => result.unwrap("could not do it")).toThrow("could not do it");
+		expect(result.isErr()).toBe(true);
+		expect(result.err()?.message).toBe("boom");
+		expect(() => result.expect("could not do it")).toThrow("could not do it");
 	});
 });
 
@@ -35,7 +35,7 @@ describe("safe, given a function returning a promise", () => {
 			throw new Error("later");
 		});
 
-		expect(rejected.error()?.message).toBe("later");
+		expect(rejected.err()?.message).toBe("later");
 	});
 });
 
@@ -48,12 +48,12 @@ describe("safe, given a function typed to return a promise, which throws before 
 	it("gives a plain Result when awaited, as any promise would", async () => {
 		const result = await safe(throwsFirst);
 
-		expect(result.error()?.message).toBe("now");
+		expect(result.err()?.message).toBe("now");
 		expect("then" in result).toBe(false);
 	});
 
 	it("goes down .then, as a promise does", async () => {
-		const message = await safe(throwsFirst).then((result) => result.error()?.message);
+		const message = await safe(throwsFirst).then((result) => result.err()?.message);
 
 		expect(message).toBe("now");
 	});
@@ -69,7 +69,7 @@ describe("safe, given a function typed to return a promise, which throws before 
 	});
 
 	it("fails when unwrapped in one step, inside an await", async () => {
-		const unwrap = async () => await safe(throwsFirst).unwrap("could not do it");
+		const unwrap = async () => await safe(throwsFirst).expect("could not do it");
 
 		await expect(unwrap()).rejects.toThrow("could not do it");
 	});
@@ -78,12 +78,12 @@ describe("safe, given a function typed to return a promise, which throws before 
 describe("safe, given a promise", () => {
 	it("settles it", async () => {
 		expect((await safe(Promise.resolve(1))).unwrap()).toBe(1);
-		expect((await safe(Promise.reject(new Error("no")))).errored()).toBe(true);
+		expect((await safe(Promise.reject(new Error("no")))).isErr()).toBe(true);
 	});
 
 	it("unwraps in one step", async () => {
 		await expect(safe(Promise.resolve(1)).unwrap()).resolves.toBe(1);
-		await expect(safe(Promise.reject(new Error("no"))).unwrap("saving")).rejects.toThrow("saving");
+		await expect(safe(Promise.reject(new Error("no"))).expect("saving")).rejects.toThrow("saving");
 	});
 });
 
@@ -127,7 +127,7 @@ describe("safe's types", () => {
 	it("says by its type what comes back", async () => {
 		// A Result at once, with no await: these would not compile on a SafePromise.
 		expect(safe(() => 1).unwrap() + 1).toBe(2);
-		expect(safe(() => JSON.parse("1")).succeeded()).toBe(true);
+		expect(safe(() => JSON.parse("1")).isOk()).toBe(true);
 		expect(safe(() => null).unwrap()).toBeNull();
 		expect(safe(() => undefined).unwrap()).toBeUndefined();
 
@@ -186,9 +186,9 @@ describe("createSafe", () => {
 			throw new HttpError(404);
 		});
 
-		if (!result.errored()) throw new Error("expected a failure");
+		if (!result.isErr()) throw new Error("expected a failure");
 		// Compiles only because the error is an HttpError, not just an Error.
-		const status: number = result.error().status;
+		const status: number = result.err().status;
 		expect(status).toBe(404);
 	});
 
@@ -199,17 +199,17 @@ describe("createSafe", () => {
 			throw reset;
 		});
 
-		expect(result.error()).toBeInstanceOf(HttpError);
-		expect(result.error()).toMatchObject({ status: 500, cause: reset });
+		expect(result.err()).toBeInstanceOf(HttpError);
+		expect(result.err()).toMatchObject({ status: 500, cause: reset });
 	});
 
 	it("converts a rejection, whether given the promise or a function returning it", async () => {
 		const given = await safeHttp(Promise.reject(new HttpError(503)));
 		const called = await safeDb(() => Promise.reject(new Error("locked")));
 
-		expect(given.error()?.status).toBe(503);
-		expect(called.error()?.table).toBe("users");
-		expect(called.error()?.cause).toMatchObject({ message: "locked" });
+		expect(given.err()?.status).toBe(503);
+		expect(called.err()?.table).toBe("users");
+		expect(called.err()?.cause).toMatchObject({ message: "locked" });
 	});
 
 	it("keeps successes as they are", async () => {
@@ -231,7 +231,7 @@ describe("createSafe", () => {
 
 			const retried = safeHttp(flaky.fn, "3x/1s/1/1s");
 			await vi.advanceTimersByTimeAsync(2_000);
-			const error = (await retried).error();
+			const error = (await retried).err();
 
 			expect(error).toMatchObject({ status: 500 });
 			expect(error?.cause).toMatchObject({ message: "failure 3" });

@@ -17,7 +17,7 @@ const user = await safe(() => fetchUser(id), "3x/500ms/2/5s");
 //                                            │  └─ wait 500ms after the 1st failure (initialInterval)
 //                                            └─ try 3 times in all (maximumAttempts)
 
-if (user.errored()) console.error(user.error().message); // the last failure, an Error
+if (user.isErr()) console.error(user.err().message); // the last failure, an Error
 else console.log(user.unwrap().name); // the User fetchUser resolved to
 ```
 
@@ -59,10 +59,10 @@ bottom, line by line:
 ```ts
 // After: each line says what it does when it fails
 const user = await safe(fetchUser(id));
-if (user.errored()) return console.error("No user:", user.error().message);
+if (user.isErr()) return console.error("No user:", user.err().message);
 
 const orders = await safe(fetchOrders(user.unwrap().id));
-if (orders.errored()) return console.error("No orders:", orders.error().message);
+if (orders.isErr()) return console.error("No orders:", orders.err().message);
 
 console.log(orders.unwrap().length);
 ```
@@ -96,21 +96,22 @@ const report = await safe(async () => {
 
 ### Read a Result
 
-A `Result<T, E>` holds a value `T` or an error `E` (an `Error` unless you choose otherwise):
+A `Result<T, E>` holds a value `T` or an error `E` (an `Error` unless you choose otherwise). Its
+methods are Rust's, in camelCase:
 
 | Method             | Gives                                                                |
 | ------------------ | -------------------------------------------------------------------- |
-| `errored()`        | `true` on a failure; narrows the result, so `error()` is then an `E` |
-| `succeeded()`      | `true` on a success; `error()` is then `undefined`                   |
-| `error()`          | the error, or `undefined` on a success                               |
+| `isErr()`          | `true` on a failure; narrows the result, so `err()` is then an `E`   |
+| `isOk()`           | `true` on a success; `err()` is then `undefined`                     |
+| `err()`            | the error, or `undefined` on a success                               |
 | `unwrap()`         | the value, or throws the error                                       |
-| `unwrap("saving")` | the value, or throws `Error("saving")` with the error as its `cause` |
+| `expect("saving")` | the value, or throws `Error("saving")` with the error as its `cause` |
 
 ```ts
 const order = await safe(placeOrder(cart));
-if (order.errored()) {
+if (order.isErr()) {
   metrics.increment("order.failed");
-  return { status: 500, message: order.error().message };
+  return { status: 500, message: order.err().message };
 }
 return { status: 201, body: order.unwrap() };
 ```
@@ -118,11 +119,11 @@ return { status: 201, body: order.unwrap() };
 Where a failure should just propagate, unwrap a `SafePromise` in one step:
 
 ```ts
-const user = await safe(fetchUser(id)).unwrap("loading the user"); // a User, or it throws
+const user = await safe(fetchUser(id)).expect("loading the user"); // a User, or it throws
 ```
 
 Anything thrown that is not an `Error` is wrapped in one, keeping the original as its `cause`, so
-`error().message` is always safe to read: `throw "boom"` → `Error("boom")`.
+`err().message` is always safe to read: `throw "boom"` → `Error("boom")`.
 
 ### Retry with backoff
 
@@ -186,7 +187,7 @@ const safeHttp = createSafe((thrown) =>
 );
 
 const user = await safeHttp(fetchUser(id)); // Result<User, HttpError>
-if (user.errored() && user.error().status === 404) return notFound();
+if (user.isErr() && user.err().status === 404) return notFound();
 ```
 
 The converter runs once per failure, retries included, and is given anything, an `HttpError`
@@ -199,8 +200,8 @@ already included. It must not throw: what it throws escapes `safe`.
 | `safe`                     | function | Wraps a promise or function into a `Result`, optionally retrying   |
 | `createSafe(convert)`      | function | Makes a `safe` whose errors are the type `convert` returns         |
 | `Result<T, E>`             | type     | A value `T` or an error `E`; results come from `safe`, never `new` |
-| `Succeeded`, `Errored`     | type     | A `Result` known to have succeeded or failed                       |
-| `SafePromise<T, E>`        | type     | A promise of a `Result` that never rejects, with `.unwrap()`       |
+| `Ok`, `Err`                | type     | A `Result` known to have succeeded or failed                       |
+| `SafePromise<T, E>`        | type     | A promise of a `Result` that never rejects, with `.unwrap()` and `.expect()` |
 | `Safe<E>`                  | type     | The type of a `safe` whose errors are `E`                          |
 | `SafeOf<R, E>`             | type     | What `safe` returns for a function returning `R`                   |
 | `Convert<E>`               | type     | `(thrown: unknown) => E`, what `createSafe` takes                  |
@@ -213,7 +214,9 @@ When a function's return type doesn't say whether it is a promise (`unknown`, or
 
 ## Design decisions
 
-- **Methods, not a tagged union.** `result.errored()` narrows like a discriminant, and `unwrap()`
+- **Rust's names.** `isErr`, `err`, `unwrap`, `expect`: Rust's `Result` methods, in camelCase, so
+  they read the same to anyone who knows Rust.
+- **Methods, not a tagged union.** `result.isErr()` narrows like a discriminant, and `unwrap()`
   reads well at a boundary where a failure should just propagate.
 - **One way in.** No `fromPromise`, `fromThrowable` or `tryAsync`: `safe` picks by what it's given.
 - **Small by intent.** No `map`/`andThen` chaining: plain `if` and early returns handle the rest.

@@ -1,6 +1,7 @@
 /**
  * What came of something that may have failed: a Result holds the value or the error, and says
- * which by its methods, as Rust's Result does. Its error is an `Error` unless a `safe` made by
+ * which by its methods, named as Rust's Result names them, in camelCase (`is_err` → `isErr`). Its
+ * error is an `Error` unless a `safe` made by
  * `createSafe` says otherwise: `Result<User, HttpError>`. Results come from `safe`, never `new`: the
  * package exports Result as a type only (src/index.ts).
  */
@@ -29,49 +30,56 @@ export class Result<T, E extends Error = Error> {
 	}
 
 	/**
-	 * The value, or it throws the error, as Rust's unwrap, or expect when given a message, which wraps
-	 * the error as its cause.
-	 *
-	 *   ok(1).unwrap()              → 1
-	 *   err(boom).unwrap()          → throws boom
-	 *   err(boom).unwrap("saving")  → throws Error("saving"), its cause boom
+	 * The value, or it throws the error:
+	 *   ok(1).unwrap()      → 1
+	 *   err(boom).unwrap()  → throws boom
 	 */
-	unwrap(message?: string): T {
+	unwrap(): T {
 		if (this.outcome.ok) return this.outcome.value;
-		if (message === undefined) throw this.outcome.error;
+		throw this.outcome.error;
+	}
+
+	/**
+	 * The value, or it throws an Error with this message, the error as its cause, so the throw says
+	 * what was being done when it failed:
+	 *   ok(1).expect("saving")      → 1
+	 *   err(boom).expect("saving")  → throws Error("saving"), its cause boom
+	 */
+	expect(message: string): T {
+		if (this.outcome.ok) return this.outcome.value;
 		throw new Error(message, { cause: this.outcome.error });
 	}
 
 	/** The error; undefined on a success. */
-	error(): E | undefined {
+	err(): E | undefined {
 		if (this.outcome.ok) return undefined;
 		return this.outcome.error;
 	}
 
-	/** Whether it failed: a type predicate, so error() is then an E. */
-	errored(): this is Errored<T, E> {
+	/** Whether it failed: a type predicate, so err() is then an E. */
+	isErr(): this is Err<T, E> {
 		return !this.outcome.ok;
 	}
 
-	/** Whether it succeeded: a type predicate, so error() is then undefined. */
-	succeeded(): this is Succeeded<T, E> {
+	/** Whether it succeeded: a type predicate, so err() is then undefined. */
+	isOk(): this is Ok<T, E> {
 		return this.outcome.ok;
 	}
 }
 
-/** A Result known to have failed. */
-export interface Errored<T, E extends Error = Error> extends Result<T, E> {
-	error(): E;
+/** A Result known to have failed, as Rust's Err. */
+export interface Err<T, E extends Error = Error> extends Result<T, E> {
+	err(): E;
 }
 
-/** A Result known to have succeeded. */
-export interface Succeeded<T, E extends Error = Error> extends Result<T, E> {
-	error(): undefined;
+/** A Result known to have succeeded, as Rust's Ok. */
+export interface Ok<T, E extends Error = Error> extends Result<T, E> {
+	err(): undefined;
 }
 
 /**
  * What was thrown, as an Error: how the plain `safe` converts. Anything can be thrown; wrapping
- * non-Errors keeps error().message safe to read, and the original value stays reachable as the cause:
+ * non-Errors keeps err().message safe to read, and the original value stays reachable as the cause:
  *   new Error("boom") → itself;  "boom" → Error("boom"), its cause "boom";  42 → Error("42")
  */
 export function toError(thrown: unknown): Error {

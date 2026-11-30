@@ -6,14 +6,14 @@ describe("Result.ok", () => {
 	it("holds the value, and says it succeeded", () => {
 		const result = Result.ok(42);
 
-		expect(result.succeeded()).toBe(true);
-		expect(result.errored()).toBe(false);
-		expect(result.error()).toBeUndefined();
+		expect(result.isOk()).toBe(true);
+		expect(result.isErr()).toBe(false);
+		expect(result.err()).toBeUndefined();
 		expect(result.unwrap()).toBe(42);
 	});
 
-	it("gives the value when unwrapped with a message, as nothing failed", () => {
-		expect(Result.ok("saved").unwrap("saving")).toBe("saved");
+	it("gives the value when expected, as nothing failed", () => {
+		expect(Result.ok("saved").expect("saving")).toBe("saved");
 	});
 });
 
@@ -22,9 +22,9 @@ describe("Result.err", () => {
 		const boom = new Error("boom");
 		const result = Result.err<number>(boom);
 
-		expect(result.errored()).toBe(true);
-		expect(result.succeeded()).toBe(false);
-		expect(result.error()).toBe(boom);
+		expect(result.isErr()).toBe(true);
+		expect(result.isOk()).toBe(false);
+		expect(result.err()).toBe(boom);
 	});
 
 	it("throws the error itself when unwrapped", () => {
@@ -33,19 +33,19 @@ describe("Result.err", () => {
 		expect(() => Result.err(boom).unwrap()).toThrow(boom);
 	});
 
-	it("throws the message, its cause the error, when unwrapped with one", () => {
+	it("throws the message, its cause the error, when expected", () => {
 		const boom = new Error("boom");
-		expect(() => Result.err(boom).unwrap("saving")).toThrow(
+		expect(() => Result.err(boom).expect("saving")).toThrow(
 			expect.objectContaining({ message: "saving", cause: boom }),
 		);
 	});
 
-	it("narrows error() to an Error once errored() is checked", () => {
+	it("narrows err() to an Error once isErr() is checked", () => {
 		const result = Result.err<number>(new Error("boom"));
 
-		if (!result.errored()) throw new Error("expected a failure");
-		// Compiles only because errored() narrowed error() to Error.
-		const message: string = result.error().message;
+		if (!result.isErr()) throw new Error("expected a failure");
+		// Compiles only because isErr() narrowed err() to Error.
+		const message: string = result.err().message;
 		expect(message).toBe("boom");
 	});
 });
