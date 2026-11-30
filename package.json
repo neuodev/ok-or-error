@@ -1,6 +1,6 @@
 {
 	"name": "ok-or-error",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"description": "Declarative, retryable error handling for TypeScript, inspired by Rust's Result.",
 	"keywords": [
 		"result",
