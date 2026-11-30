@@ -50,18 +50,30 @@ export class Result<T, E extends Error = Error> {
 		throw new Error(message, { cause: this.outcome.error });
 	}
 
+	/**
+	 * The value; undefined on a failure, as Rust's ok gives None. A success whose value is itself
+	 * undefined gives undefined too, so isOk() is what tells them apart:
+	 *   ok(1).ok()          → 1
+	 *   err(boom).ok()      → undefined
+	 *   ok(undefined).ok()  → undefined
+	 */
+	ok(): T | undefined {
+		if (this.outcome.ok) return this.outcome.value;
+		return undefined;
+	}
+
 	/** The error; undefined on a success. */
 	err(): E | undefined {
 		if (this.outcome.ok) return undefined;
 		return this.outcome.error;
 	}
 
-	/** Whether it failed: a type predicate, so err() is then an E. */
+	/** Whether it failed: a type predicate, so err() is then an E, and ok() undefined. */
 	isErr(): this is Err<T, E> {
 		return !this.outcome.ok;
 	}
 
-	/** Whether it succeeded: a type predicate, so err() is then undefined. */
+	/** Whether it succeeded: a type predicate, so ok() is then a T, and err() undefined. */
 	isOk(): this is Ok<T, E> {
 		return this.outcome.ok;
 	}
@@ -69,11 +81,13 @@ export class Result<T, E extends Error = Error> {
 
 /** A Result known to have failed, as Rust's Err. */
 export interface Err<T, E extends Error = Error> extends Result<T, E> {
+	ok(): undefined;
 	err(): E;
 }
 
 /** A Result known to have succeeded, as Rust's Ok. */
 export interface Ok<T, E extends Error = Error> extends Result<T, E> {
+	ok(): T;
 	err(): undefined;
 }
 

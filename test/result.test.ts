@@ -9,7 +9,24 @@ describe("Result.ok", () => {
 		expect(result.isOk()).toBe(true);
 		expect(result.isErr()).toBe(false);
 		expect(result.err()).toBeUndefined();
+		expect(result.ok()).toBe(42);
 		expect(result.unwrap()).toBe(42);
+	});
+
+	it("narrows ok() to the value once isOk() is checked", () => {
+		const result = Result.ok<number>(42);
+
+		if (!result.isOk()) throw new Error("expected a success");
+		// Compiles only because isOk() narrowed ok() to number.
+		const value: number = result.ok();
+		expect(value).toBe(42);
+	});
+
+	it("gives undefined from ok() for a value that is undefined, which isOk() tells apart", () => {
+		const result = Result.ok(undefined);
+
+		expect(result.ok()).toBeUndefined();
+		expect(result.isOk()).toBe(true);
 	});
 
 	it("gives the value when expected, as nothing failed", () => {
@@ -25,6 +42,7 @@ describe("Result.err", () => {
 		expect(result.isErr()).toBe(true);
 		expect(result.isOk()).toBe(false);
 		expect(result.err()).toBe(boom);
+		expect(result.ok()).toBeUndefined();
 	});
 
 	it("throws the error itself when unwrapped", () => {
