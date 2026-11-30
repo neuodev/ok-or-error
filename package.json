@@ -1,8 +1,26 @@
 {
 	"name": "ok-or-error",
 	"version": "0.1.0",
-	"description": "Failures as values instead of try/catch: one function, safe, typed by what it is given, with retries.",
+	"description": "Declarative, retryable error handling for TypeScript, inspired by Rust's Result.",
+	"keywords": [
+		"result",
+		"rust",
+		"error-handling",
+		"try-catch",
+		"retry",
+		"backoff",
+		"typescript"
+	],
+	"author": "Ahmed Ghait",
 	"license": "MIT",
+	"homepage": "https://github.com/neuodev/ok-or-error#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/neuodev/ok-or-error.git"
+	},
+	"bugs": {
+		"url": "https://github.com/neuodev/ok-or-error/issues"
+	},
 	"type": "module",
 	"packageManager": "pnpm@12.16.1",
 	"engines": {
@@ -25,7 +43,8 @@
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
 		"lint": "biome check .",
 		"format": "biome check --write .",
-		"test": "vitest run --coverage"
+		"test": "vitest run --coverage",
+		"prepublishOnly": "pnpm typecheck && pnpm test && pnpm lint && pnpm build"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.14",
