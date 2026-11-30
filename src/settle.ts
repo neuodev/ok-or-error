@@ -13,6 +13,11 @@ export type SafePromise<T, E extends Error = Error> = Promise<Result<T, E>> & {
 	expect(message: string): Promise<T>;
 	/** The value, or `fallback` on a failure, as Result's unwrapOr; it never rejects. */
 	unwrapOr<U = T>(fallback: U): Promise<T | U>;
+	/**
+	 * The value, or what `fn` makes of the error, as Result's unwrapOrElse. `fn` may be async, its
+	 * promise awaited (`(error) => readCache(id)`); it rejects only with what `fn` throws.
+	 */
+	unwrapOrElse<U = T>(fn: (error: E) => U | PromiseLike<U>): Promise<T | U>;
 	/** The value, or undefined on a failure, as Result's ok. */
 	ok(): Promise<T | undefined>;
 };
@@ -50,6 +55,8 @@ export function buildSafePromise<T, E extends Error>(
 		unwrap: () => settled.then((result) => result.unwrap()),
 		expect: (message: string) => settled.then((result) => result.expect(message)),
 		unwrapOr: <U = T>(fallback: U) => settled.then((result) => result.unwrapOr(fallback)),
+		unwrapOrElse: <U = T>(fn: (error: E) => U | PromiseLike<U>) =>
+			settled.then((result) => result.unwrapOrElse(fn)),
 		ok: () => settled.then((result) => result.ok()),
 	});
 }

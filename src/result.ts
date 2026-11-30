@@ -64,6 +64,19 @@ export class Result<T, E extends Error = Error> {
 	}
 
 	/**
+	 * The value, or what `fn` makes of the error on a failure: unwrapOr, its fallback worked out
+	 * from the error, and only when there is one. `fn` is never called on a success, and what it
+	 * throws escapes, as a panic in Rust's closure would:
+	 *   ok(1).unwrapOrElse(() => 0)                    → 1, fn never called
+	 *   err(new HttpError(404)).unwrapOrElse(
+	 *     (error) => (error.status === 404 ? guest : null))  → guest
+	 */
+	unwrapOrElse<U = T>(fn: (error: E) => U): T | U {
+		if (this.outcome.ok) return this.outcome.value;
+		return fn(this.outcome.error);
+	}
+
+	/**
 	 * The value; undefined on a failure, as Rust's ok gives None. A success whose value is itself
 	 * undefined gives undefined too, so isOk() is what tells them apart:
 	 *   ok(1).ok()          → 1

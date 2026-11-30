@@ -96,6 +96,26 @@ describe("buildSafePromise", () => {
 		await expect(safePromise.expect("counting")).resolves.toBe(1);
 		await expect(safePromise.ok()).resolves.toBe(1);
 		await expect(safePromise.unwrapOr(0)).resolves.toBe(1);
+		await expect(safePromise.unwrapOrElse(() => 0)).resolves.toBe(1);
+	});
+
+	it("awaits what unwrapOrElse's function makes of the error, when it is async", async () => {
+		const settled = settle<string, Error>(Promise.reject(new Error("offline")), toError);
+
+		// Compiles only because the fallback's promise is awaited: a string, not a Promise<string>.
+		const fallen: string = await settled.unwrapOrElse(async (error) => `cached, ${error.message}`);
+
+		expect(fallen).toBe("cached, offline");
+	});
+
+	it("rejects with what unwrapOrElse's function throws, its only way to reject", async () => {
+		const settled = settle(Promise.reject(new Error("offline")), toError);
+
+		await expect(
+			settled.unwrapOrElse(() => {
+				throw new Error("no cache");
+			}),
+		).rejects.toThrow("no cache");
 	});
 
 	it("gives undefined from ok(), or the fallback from unwrapOr, in one step on a failure, never rejecting", async () => {

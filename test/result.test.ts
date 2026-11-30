@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { HttpError } from "@test/errors";
+import { describe, expect, it, vi } from "vitest";
 
 import { Result, toError } from "@/result";
 
@@ -36,6 +37,13 @@ describe("Result.ok", () => {
 	it("gives the value, not the fallback, from unwrapOr", () => {
 		expect(Result.ok(1).unwrapOr(0)).toBe(1);
 	});
+
+	it("gives the value from unwrapOrElse, never calling its function", () => {
+		const fallback = vi.fn(() => 0);
+
+		expect(Result.ok(1).unwrapOrElse(fallback)).toBe(1);
+		expect(fallback).not.toHaveBeenCalled();
+	});
 });
 
 describe("Result.err", () => {
@@ -57,6 +65,27 @@ describe("Result.err", () => {
 		const fallen: number | null = Result.err<number>(new Error("boom")).unwrapOr(null);
 
 		expect(fallen).toBeNull();
+	});
+
+	it("gives what unwrapOrElse's function makes of the error, typed as the error", () => {
+		const missing = Result.err<string, HttpError>(new HttpError(404));
+
+		// Compiles only because the function is given an HttpError, not an Error.
+		const fallen: string | null = missing.unwrapOrElse((error) =>
+			error.status === 404 ? "guest" : null,
+		);
+
+		expect(fallen).toBe("guest");
+	});
+
+	it("lets what unwrapOrElse's function throws escape", () => {
+		const failed = Result.err<number>(new Error("boom"));
+
+		expect(() =>
+			failed.unwrapOrElse(() => {
+				throw new Error("no fallback");
+			}),
+		).toThrow("no fallback");
 	});
 
 	it("throws the error itself when unwrapped", () => {
