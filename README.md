@@ -11,16 +11,15 @@
 ```ts
 import { safe } from "ok-or-error";
 
-const user = await safe(() => fetchUser(id), "3x/500ms/2/5s");
-//                                            │  │     │ └─ never wait longer than 5s (maximumInterval)
-//                                            │  │     └─ double the wait each time (backoffCoefficient)
-//                                            │  └─ wait 500ms after the 1st failure (initialInterval)
-//                                            └─ try 3 times in all (maximumAttempts)
-
-if (user.isErr()) console.error(user.err().message); // the last failure, an Error
-else console.log(user.unwrap().name); // the User fetchUser resolved to
+const team = await safe(fetchUser(id))                 // a Result<User>: it never throws
+  .andThen((user) => safe(fetchTeam(user.teamId)))     // a next step that can fail too
+  .map((team) => team.name)                            // transform the value
+  .inspectErr((error) => console.error(error.message)) // look at the first failure
+  .unwrapOr("No team");                                // or fall back
 ```
 
+- **Rust's `Result`.** `map`, `andThen`, `unwrapOr`… by the names Rust gives them, each step on
+  its own line, on a promise as on a value.
 - **One function.** Calls, promises, sync or async: `safe` tells them apart and its return type
   follows. A sync call gives a `Result` at once, an async one a promise of a `Result`.
 - **Never rejects.** What a `safe` promise holds is a `Result`, so a failure can't slip past
@@ -132,11 +131,14 @@ const user = await safe(() => fetchUser(id), {
 });
 ```
 
-The same policy, as a shorthand of `{attempts}x/initial/coefficient/maximum`, the `x` read as
-"times":
+The same policy, as a shorthand, the `x` read as "times":
 
 ```ts
 const user = await safe(() => fetchUser(id), "3x/500ms/2/5s");
+//                                            │  │     │ └─ never wait longer than 5s (maximumInterval)
+//                                            │  │     └─ double the wait each time (backoffCoefficient)
+//                                            │  └─ wait 500ms after the 1st failure (initialInterval)
+//                                            └─ try 3 times in all (maximumAttempts)
 ```
 
 The wait after failure _n_ is `initial × coefficient^(n − 1)`, capped at `maximum`. For
