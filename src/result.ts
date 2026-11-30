@@ -100,6 +100,29 @@ export class Result<T, E extends Error = Error> {
 	}
 
 	/**
+	 * Calls `fn` with the value, on a success only, and gives back this same Result, to log or count
+	 * a step without unwrapping it. What `fn` returns is ignored, a promise not awaited, and what
+	 * it throws escapes:
+	 *   ok(user).inspect((u) => console.log(u.name))   → logs "Ada", gives ok(user)
+	 *   err(boom).inspect((u) => console.log(u.name))  → err(boom), fn never called
+	 */
+	inspect(fn: (value: T) => void): this {
+		if (this.outcome.ok) fn(this.outcome.value);
+		return this;
+	}
+
+	/**
+	 * Calls `fn` with the error, on a failure only, and gives back this same Result, as inspect does
+	 * for the value:
+	 *   err(boom).inspectErr((e) => console.error(e.message))  → logs "boom", gives err(boom)
+	 *   ok(1).inspectErr((e) => console.error(e.message))      → ok(1), fn never called
+	 */
+	inspectErr(fn: (error: E) => void): this {
+		if (!this.outcome.ok) fn(this.outcome.error);
+		return this;
+	}
+
+	/**
 	 * The value; undefined on a failure, as Rust's ok gives None. A success whose value is itself
 	 * undefined gives undefined too, so isOk() is what tells them apart:
 	 *   ok(1).ok()          → 1

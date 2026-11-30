@@ -147,6 +147,29 @@ describe("buildSafePromise", () => {
 		await expect(mapped.unwrap()).resolves.toBe(1);
 	});
 
+	it("inspects the value in one step, on a success only, keeping the Result", async () => {
+		const seen = vi.fn();
+		const missed = vi.fn();
+
+		const inspected = settle(Promise.resolve(1), toError).inspect(seen).inspectErr(missed);
+
+		await expect(inspected.unwrap()).resolves.toBe(1);
+		expect(seen).toHaveBeenCalledWith(1);
+		expect(missed).not.toHaveBeenCalled();
+	});
+
+	it("inspects the error in one step, on a failure only, keeping the Result", async () => {
+		const offline = new Error("offline");
+		const seen = vi.fn();
+		const missed = vi.fn();
+
+		const inspected = settle(Promise.reject(offline), toError).inspectErr(seen).inspect(missed);
+
+		expect((await inspected).err()).toBe(offline);
+		expect(seen).toHaveBeenCalledWith(offline);
+		expect(missed).not.toHaveBeenCalled();
+	});
+
 	it("rejects with what map's function throws, its only way to reject", async () => {
 		const mapped = settle(Promise.resolve(1), toError).map(() => {
 			throw new Error("boom");

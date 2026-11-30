@@ -56,6 +56,31 @@ describe("Result.ok", () => {
 		expect(toHttp).not.toHaveBeenCalled();
 	});
 
+	it("calls inspect's function with the value, giving back the same Result", () => {
+		const result = Result.ok(42);
+		const seen = vi.fn();
+
+		expect(result.inspect(seen)).toBe(result);
+		expect(seen).toHaveBeenCalledWith(42);
+	});
+
+	it("never calls inspectErr's function on a success", () => {
+		const result = Result.ok(42);
+		const seen = vi.fn();
+
+		expect(result.inspectErr(seen)).toBe(result);
+		expect(seen).not.toHaveBeenCalled();
+	});
+
+	it("keeps isOk()'s narrowing through inspect, as it gives back the same Result", () => {
+		const result = Result.ok<number>(42);
+
+		if (!result.isOk()) throw new Error("expected a success");
+		// Compiles only because inspect gave back the narrowed Result, whose ok() is a number.
+		const value: number = result.inspect(() => undefined).ok();
+		expect(value).toBe(42);
+	});
+
 	it("lets what map's function throws escape", () => {
 		expect(() =>
 			Result.ok(1).map(() => {
@@ -113,6 +138,31 @@ describe("Result.err", () => {
 				throw new Error("no mapping");
 			}),
 		).toThrow("no mapping");
+	});
+
+	it("calls inspectErr's function with the error, giving back the same Result", () => {
+		const boom = new HttpError(404);
+		const result = Result.err<number, HttpError>(boom);
+		const seen = vi.fn((error: HttpError) => error.status);
+
+		expect(result.inspectErr(seen)).toBe(result);
+		expect(seen).toHaveBeenCalledWith(boom);
+	});
+
+	it("never calls inspect's function on a failure", () => {
+		const result = Result.err<number>(new Error("boom"));
+		const seen = vi.fn();
+
+		expect(result.inspect(seen)).toBe(result);
+		expect(seen).not.toHaveBeenCalled();
+	});
+
+	it("lets what inspect's function throws escape", () => {
+		expect(() =>
+			Result.ok(1).inspect(() => {
+				throw new Error("no log");
+			}),
+		).toThrow("no log");
 	});
 
 	it("gives the fallback from unwrapOr, never throwing", () => {

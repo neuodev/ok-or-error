@@ -28,6 +28,10 @@ export type SafePromise<T, E extends Error = Error> = Promise<Result<T, E>> & {
 	map<U>(fn: (value: T) => U): SafePromise<U, E>;
 	/** A SafePromise of what `fn` makes of the error, as Result's mapErr; it chains as map does. */
 	mapErr<F extends Error>(fn: (error: E) => F): SafePromise<T, F>;
+	/** Calls `fn` with the value, on a success only, as Result's inspect; it chains as map does. */
+	inspect(fn: (value: T) => void): SafePromise<T, E>;
+	/** Calls `fn` with the error, on a failure only, as Result's inspectErr; it chains as map does. */
+	inspectErr(fn: (error: E) => void): SafePromise<T, E>;
 };
 
 /**
@@ -69,6 +73,10 @@ export function buildSafePromise<T, E extends Error>(
 		map: <U>(fn: (value: T) => U) => buildSafePromise(settled.then((result) => result.map(fn))),
 		mapErr: <F extends Error>(fn: (error: E) => F) =>
 			buildSafePromise(settled.then((result) => result.mapErr(fn))),
+		inspect: (fn: (value: T) => void) =>
+			buildSafePromise(settled.then((result) => result.inspect(fn))),
+		inspectErr: (fn: (error: E) => void) =>
+			buildSafePromise(settled.then((result) => result.inspectErr(fn))),
 	});
 }
 
