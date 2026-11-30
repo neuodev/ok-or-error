@@ -1,6 +1,6 @@
 # ok-or-error
 
-**Declarative error handling for TypeScript, inspired by Rust's `Result`.**
+**Declarative, retryable error handling for TypeScript, inspired by Rust's `Result`.**
 
 [![npm](https://img.shields.io/npm/v/ok-or-error)](https://www.npmjs.com/package/ok-or-error)
 ![types](https://img.shields.io/badge/types-included-blue)
