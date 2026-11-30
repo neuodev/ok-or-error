@@ -20,8 +20,9 @@ const team = await safe(fetchUser(id))                 // a Result<User>: it nev
 
 - **Rust's `Result`.** `map`, `andThen`, `unwrapOr`… by the names Rust gives them, each step on
   its own line, on a promise as on a value.
-- **One function.** Calls, promises, sync or async: `safe` tells them apart and its return type
-  follows. A sync call gives a `Result` at once, an async one a promise of a `Result`.
+- **A unified interface behind one function.** Calls, promises, sync or async: `safe` tells them
+  apart and its return type follows. A sync call gives a `Result` at once, an async one a promise
+  of a `Result`.
 - **Never rejects.** What a `safe` promise holds is a `Result`, so a failure can't slip past
   as an unhandled rejection or an untyped `catch (e)`.
 - **Retries in one line.** Exponential backoff with a cap, written in full or as `"3x/500ms/2/5s"`.
