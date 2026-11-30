@@ -1,15 +1,15 @@
-# ok-or-error
+# xerror-js
 
 **Declarative, retryable error handling for TypeScript, inspired by Rust's `Result`.**
 
-[![npm](https://img.shields.io/npm/v/ok-or-error)](https://www.npmjs.com/package/ok-or-error)
+[![npm](https://img.shields.io/npm/v/xerror-js)](https://www.npmjs.com/package/xerror-js)
 ![types](https://img.shields.io/badge/types-included-blue)
 ![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
 [![license](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
 ```ts
-import { safe } from "ok-or-error";
+import { safe } from "xerror-js";
 
 const team = await safe(fetchUser(id))                 // a Result<User>: it never throws
   .andThen((user) => safe(fetchTeam(user.teamId)))     // a next step that can fail too
@@ -33,7 +33,7 @@ const team = await safe(fetchUser(id))                 // a Result<User>: it nev
 ## Install
 
 ```sh
-pnpm add ok-or-error    # or: npm i ok-or-error / yarn add ok-or-error / bun add ok-or-error
+pnpm add xerror-js    # or: npm i xerror-js / yarn add xerror-js / bun add xerror-js
 ```
 
 ## Why
@@ -167,7 +167,7 @@ type rejects `"soon"` or `"2"` at compile time.
 whatever was thrown into one:
 
 ```ts
-import { createSafe } from "ok-or-error";
+import { createSafe } from "xerror-js";
 
 class HttpError extends Error {
   constructor(

@@ -1,5 +1,5 @@
 {
-	"name": "ok-or-error",
+	"name": "xerror-js",
 	"version": "1.0.0",
 	"description": "Declarative, retryable error handling for TypeScript, inspired by Rust's Result.",
 	"keywords": [
@@ -21,13 +21,13 @@
 	],
 	"author": "Ahmed Ghait",
 	"license": "MIT",
-	"homepage": "https://github.com/neuodev/ok-or-error#readme",
+	"homepage": "https://github.com/neuodev/xerror-js#readme",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/neuodev/ok-or-error.git"
+		"url": "git+https://github.com/neuodev/xerror-js.git"
 	},
 	"bugs": {
-		"url": "https://github.com/neuodev/ok-or-error/issues"
+		"url": "https://github.com/neuodev/xerror-js/issues"
 	},
 	"type": "module",
 	"packageManager": "pnpm@12.16.1",

@@ -71,7 +71,7 @@ describe("settle", () => {
 
 	it("settles Node's own promises, keeping the Error Node gave", async () => {
 		const slept = await settle(wait(10, "slept"), toError);
-		const read = await settle(readFile("/ok-or-error/no/such/file"), toError);
+		const read = await settle(readFile("/xerror-js/no/such/file"), toError);
 
 		expect(slept.unwrap()).toBe("slept");
 		expect(read.err()).toMatchObject({ code: "ENOENT" });
