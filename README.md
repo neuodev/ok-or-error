@@ -12,10 +12,10 @@
 import { safe } from "ok-or-error";
 
 const user = await safe(() => fetchUser(id), "3x/500ms/2/5s");
-//                                            │  │     │ └─ never wait longer than 5s
-//                                            │  │     └─ double the wait each time
-//                                            │  └─ wait 500ms after the 1st failure
-//                                            └─ try 3 times in all
+//                                            │  │     │ └─ maximumInterval: never wait longer than 5s
+//                                            │  │     └─ backoffCoefficient: double the wait each time
+//                                            │  └─ initialInterval: wait 500ms after the 1st failure
+//                                            └─ maximumAttempts: try 3 times in all
 
 if (user.errored()) return log.warn(user.error().message); // error() is an Error here
 render(user.unwrap());
