@@ -32,7 +32,7 @@
 - Prefer declarative code to imperative code.
 - Logic over arrays and objects is written declaratively with the built-ins (`map`, `filter`,
   `find`, `some`…): never a loop or `reduce`. Repeating until something holds is a recursive
-  function (`attemptFrom` in `src/retry.ts`).
+  function (`makeAttempts` in `src/retry.ts`).
 - No magic numbers. A number that means something (a threshold, a limit, a unit) is a named constant
   whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never `if (gap > 6)`. Plain
   arithmetic needs no name (`i + 1`, halving for a median).
@@ -41,7 +41,10 @@
 - File names are a single lower-case word; the folder carries the context. When one word can't say
   what the file is, nest it under folders that do. The only exceptions are names a tool fixes:
   `vitest.config.ts`.
-- A function's name says clearly what it does: `settleCall`, `retryInterval`; never `attempt`, `keep`.
+- A function's name starts with a verb and says clearly what it does: `settleCall`, `computeWait`,
+  `buildFailure`, `toMs`; never a bare noun (`retryInterval`, `msOf`) or a vague verb (`attempt`,
+  `keep`). Predicates read as questions (`isThenable`, `errored`). `safe` is the one exception: the
+  package's name for itself.
 - Fields, parameters and options are named with one word when one says it; the type or object
   carries the context: an edit is `{ old, new, all: true }`, not `{ oldText, newText, replaceAll: true }`.
   When one word can't say it, nest the fields that share a word under it:
@@ -100,7 +103,7 @@
   unpack it into locals first. Destructure only a tuple's items (above) and a function's object
   parameter.
 - More than three parameters, or two or more with a boolean or number among them, become one object
-  parameter: `retryInterval({ policy, attempt })`.
+  parameter: `computeWait({ policy, attempt })`.
 - A ternary is only for a simple expression that fits on one line. Anything longer (nested,
   multi-line, an `await` inside) becomes a small function with early returns.
 

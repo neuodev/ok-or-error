@@ -3,7 +3,7 @@
  * `safe` does when given a function and a policy.
  */
 import { type SafePromise, settle, settleCall } from "@/settle";
-import { type Duration, msOf, sleep } from "@/time";
+import { type Duration, sleep, toMs } from "@/time";
 
 /**
  * How to try again: how many attempts in all, and how long to wait after each failure, the first wait
@@ -32,14 +32,14 @@ export type RetryPolicy = {
  *   1 attempt: fails                   → that failure, at once
  */
 export function retry(fn: () => unknown, policy: RetryPolicy): SafePromise<unknown> {
-	return settle(attemptFrom({ fn, policy, attempt: 1 }));
+	return settle(makeAttempts({ fn, policy, attempt: 1 }));
 }
 
 /**
  * Makes attempt number `attempt`, and the ones after it while they fail: its value, or a rejection
  * with the last failure, for `retry` to settle.
  */
-async function attemptFrom({
+async function makeAttempts({
 	fn,
 	policy,
 	attempt,
@@ -55,8 +55,8 @@ async function attemptFrom({
 	const last = result.succeeded() || attempt >= policy.maximumAttempts;
 	if (last) return result.unwrap();
 
-	await sleep(retryInterval({ policy, attempt }));
-	return attemptFrom({ fn, policy, attempt: attempt + 1 });
+	await sleep(computeWait({ policy, attempt }));
+	return makeAttempts({ fn, policy, attempt: attempt + 1 });
 }
 
 /**
@@ -65,7 +65,7 @@ async function attemptFrom({
  *   "500ms", coefficient 2, maximum "5s": after the 1st → 500 × 2⁰ = 500; the 3rd → 500 × 2² =
  *   2,000; the 5th → 500 × 2⁴ = 8,000, held at 5,000
  */
-function retryInterval({
+function computeWait({
 	policy,
 	attempt,
 }: {
@@ -74,6 +74,6 @@ function retryInterval({
 	/** The attempt that failed, from 1. */
 	attempt: number;
 }): number {
-	const grown = msOf(policy.initialInterval) * policy.backoffCoefficient ** (attempt - 1);
-	return Math.min(grown, msOf(policy.maximumInterval));
+	const grown = toMs(policy.initialInterval) * policy.backoffCoefficient ** (attempt - 1);
+	return Math.min(grown, toMs(policy.maximumInterval));
 }

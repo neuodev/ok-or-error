@@ -1,32 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type Duration, msOf, sleep } from "@/time";
+import { type Duration, sleep, toMs } from "@/time";
 
-describe("msOf", () => {
+describe("toMs", () => {
 	it("takes a number as milliseconds already", () => {
-		expect(msOf(2_000)).toBe(2_000);
-		expect(msOf(0)).toBe(0);
+		expect(toMs(2_000)).toBe(2_000);
+		expect(toMs(0)).toBe(0);
 	});
 
 	it("reads each unit, fractions included", () => {
 		const durations: Duration[] = ["500ms", "2s", "1.5m", "1h", "1d"];
 
 		// 500; 2 × 1,000; 1.5 × 60,000; 1 × 3,600,000; 1 × 86,400,000.
-		expect(durations.map(msOf)).toEqual([500, 2_000, 90_000, 3_600_000, 86_400_000]);
+		expect(durations.map(toMs)).toEqual([500, 2_000, 90_000, 3_600_000, 86_400_000]);
 	});
 
 	it("reads milliseconds as such, never as minutes and a stray s", () => {
-		expect(msOf("5ms")).toBe(5);
-		expect(msOf("5m")).toBe(300_000);
+		expect(toMs("5ms")).toBe(5);
+		expect(toMs("5m")).toBe(300_000);
 	});
 
 	it("throws for text with no unit, no amount, or an amount that is no number", () => {
 		// @ts-expect-error untyped code can pass any string
-		expect(() => msOf("soon")).toThrow('Not a duration: "soon"');
+		expect(() => toMs("soon")).toThrow('Not a duration: "soon"');
 		// @ts-expect-error untyped code can pass any string
-		expect(() => msOf("ms")).toThrow('Not a duration: "ms"');
+		expect(() => toMs("ms")).toThrow('Not a duration: "ms"');
 		// @ts-expect-error untyped code can pass any string
-		expect(() => msOf("fasts")).toThrow('Not a duration: "fasts"');
+		expect(() => toMs("fasts")).toThrow('Not a duration: "fasts"');
 	});
 });
 

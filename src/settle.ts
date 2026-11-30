@@ -48,7 +48,7 @@ async function settleToResult<T>(promise: PromiseLike<T>): Promise<Result<T>> {
  * or a SafePromise when that is a promise.
  *
  *   () => 1                       → Result, 1
- *   () => { throw boom }          → Result, boom, which also awaits like a promise (failNow)
+ *   () => { throw boom }          → Result, boom, which also awaits like a promise (buildFailure)
  *   async () => 1                 → SafePromise, 1
  */
 export function settleCall(fn: () => unknown): Result<unknown> | SafePromise<unknown> {
@@ -57,7 +57,7 @@ export function settleCall(fn: () => unknown): Result<unknown> | SafePromise<unk
 		if (isThenable(value)) return settle(value);
 		return Result.ok(value);
 	} catch (error) {
-		return failNow(toError(error));
+		return buildFailure(toError(error));
 	}
 }
 
@@ -67,7 +67,7 @@ export function settleCall(fn: () => unknown): Result<unknown> | SafePromise<unk
  * and one awaiting it or calling `.then`, who gets a plain Result. Its `unwrap` throws at once, which in
  * `await safe(fn).unwrap()` is the same as a rejection.
  */
-function failNow(error: Error): Result<never> {
+function buildFailure(error: Error): Result<never> {
 	const settled = Promise.resolve(Result.err<never>(error));
 	return Object.assign(Result.err<never>(error), {
 		// biome-ignore lint/suspicious/noThenProperty: awaiting this is the point, as said above.

@@ -46,7 +46,7 @@ export type Duration = `${number}${Unit}` | number;
  *   "500ms" → 500;  "2s" → 2,000;  "1.5m" → 1.5 × 60,000 = 90,000;  2_000 → 2,000
  *   "soon" → throws Error('Not a duration: "soon"')
  */
-export function msOf(duration: Duration): number {
+export function toMs(duration: Duration): number {
 	if (typeof duration === "number") return duration;
 	const ms = readDuration(duration);
 	if (ms === null) throw new Error(`Not a duration: "${duration}"`);
@@ -79,5 +79,5 @@ declare function setTimeout(callback: () => void, ms: number): unknown;
 
 /** Resolves once `duration` has passed: sleep("2s"), sleep(500). */
 export function sleep(duration: Duration): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, msOf(duration)));
+	return new Promise((resolve) => setTimeout(resolve, toMs(duration)));
 }
