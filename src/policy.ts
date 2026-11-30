@@ -26,27 +26,31 @@ export type RetryPolicy = {
 
 /**
  * A retry policy in one string: maximum attempts / initial interval / backoff coefficient / maximum
- * interval, each interval with its unit:
- *   "5/1m/2/2m" → 5 attempts; waits 1 min after the 1st failure, then 1 × 2 = 2 min, then 2 × 2 = 4,
- *     held at 2, so 2 min after each of the 2nd to 4th
- *   "3/500ms/2/5s" → the same as { maximumAttempts: 3, initialInterval: "500ms", … }
+ * interval, the attempts followed by "x", as in "3 times", and each interval with its unit:
+ *   "5x/1m/2/2m" → 5 attempts; waits 1 min after the 1st failure, then 1 × 2 = 2 min, then 2 × 2 =
+ *     4, held at 2, so 2 min after each of the 2nd to 4th
+ *   "3x/500ms/2/5s" → the same as { maximumAttempts: 3, initialInterval: "500ms", … }
  */
-export type RetryPolicyShorthand = `${number}/${DurationText}/${number}/${DurationText}`;
+export type RetryPolicyShorthand =
+	`${number}${typeof ATTEMPTS_SUFFIX}/${DurationText}/${number}/${DurationText}`;
 
-/** What separates a shorthand's parts: "5/1m/2/2m". */
+/** What separates a shorthand's parts: "5x/1m/2/2m". */
 const SHORTHAND_SEPARATOR = "/";
 
 /** The parts a shorthand has: attempts, initial interval, coefficient, maximum interval. */
 const SHORTHAND_PARTS = 4;
 
+/** What follows a shorthand's maximum attempts, as in "3 times": "3x". */
+const ATTEMPTS_SUFFIX = "x";
+
 /**
  * The policy, its intervals in milliseconds, read before the first attempt. One its type rules out,
  * which only untyped code can pass, throws at once: it is a mistake in the caller, not a failure of
  * the call, so it never runs the call nor becomes its Result:
- *   "5/1m/2/2m" → { maximumAttempts: 5, initialInterval: 60,000, backoffCoefficient: 2,
+ *   "5x/1m/2/2m" → { maximumAttempts: 5, initialInterval: 60,000, backoffCoefficient: 2,
  *     maximumInterval: 120,000 }
  *   { …, initialInterval: "soon" } → throws Error('Not a duration: "soon"')
- *   "5/1m/2"                       → throws Error('Not a retry policy: "5/1m/2"')
+ *   "5x/1m/2"                      → throws Error('Not a retry policy: "5x/1m/2"')
  */
 export function readPolicy(policy: RetryPolicy | RetryPolicyShorthand): RetryPolicy {
 	const full = typeof policy === "string" ? readShorthand(policy) : policy;
@@ -60,8 +64,8 @@ export function readPolicy(policy: RetryPolicy | RetryPolicyShorthand): RetryPol
 
 /**
  * A shorthand as a full policy, its intervals in milliseconds:
- *   "5/1m/2/2m" → "5", "1m", "2", "2m" → { 5, 60,000, 2, 120,000 }
- *   "5/1m/2" → three parts → throws;  "five/1m/2/2m" → "five" is no number → throws
+ *   "5x/1m/2/2m" → "5x", "1m", "2", "2m" → { 5, 60,000, 2, 120,000 }
+ *   "5x/1m/2" → three parts → throws;  "5/1m/2/2m" → "5" has no "x" → throws
  */
 function readShorthand(text: string): RetryPolicy {
 	const parts = text.split(SHORTHAND_SEPARATOR);
@@ -69,7 +73,7 @@ function readShorthand(text: string): RetryPolicy {
 	const [attempts, initial, coefficient, maximum] = parts;
 
 	/** Each part read as what it is; null for one that is not. */
-	const maximumAttempts = readNumber(attempts);
+	const maximumAttempts = readAttempts(attempts);
 	const initialInterval = readDuration(initial);
 	const backoffCoefficient = readNumber(coefficient);
 	const maximumInterval = readDuration(maximum);
@@ -81,6 +85,15 @@ function readShorthand(text: string): RetryPolicy {
 		maximumInterval !== null;
 	if (!valid) throw new Error(`Not a retry policy: "${text}"`);
 	return { maximumAttempts, initialInterval, backoffCoefficient, maximumInterval };
+}
+
+/**
+ * A shorthand's maximum attempts, the number before its "x", or null when it is not one:
+ *   "3x" → 3;  "3" → no "x" → null;  "x" → no number → null;  "threex" → "three" is no number → null
+ */
+function readAttempts(text: string): number | null {
+	if (!text.endsWith(ATTEMPTS_SUFFIX)) return null;
+	return readNumber(text.slice(0, -ATTEMPTS_SUFFIX.length));
 }
 
 /**

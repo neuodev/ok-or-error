@@ -115,7 +115,7 @@ describe("safe, given a function and a policy", () => {
 	it("tries again as a shorthand policy says", async () => {
 		const flaky = buildFlaky(1);
 
-		const retried = safe(flaky.fn, "2/1s/1/1s");
+		const retried = safe(flaky.fn, "2x/1s/1/1s");
 		await vi.advanceTimersByTimeAsync(1_000);
 
 		expect((await retried).unwrap()).toBe("done");
@@ -161,14 +161,16 @@ describe("safe's types", () => {
 		safe(() => 1, policy);
 	});
 
-	it("takes a shorthand only with every part, and units on its intervals", async () => {
+	it("takes a shorthand only with every part, an x on its attempts, and units on its intervals", async () => {
 		const call = async () => 1;
 
-		expect(await safe(call, "1/1s/1/1s").unwrap()).toBe(1);
+		expect(await safe(call, "1x/1s/1/1s").unwrap()).toBe(1);
 		// @ts-expect-error the maximum interval is missing
-		expect(() => safe(call, "1/1s/1")).toThrow("Not a retry policy");
+		expect(() => safe(call, "1x/1s/1")).toThrow("Not a retry policy");
+		// @ts-expect-error the attempts need their x
+		expect(() => safe(call, "1/1s/1/1s")).toThrow("Not a retry policy");
 		// @ts-expect-error an interval needs its unit
-		expect(() => safe(call, "1/1000/1/1s")).toThrow("Not a retry policy");
+		expect(() => safe(call, "1x/1000/1/1s")).toThrow("Not a retry policy");
 	});
 });
 
@@ -227,7 +229,7 @@ describe("createSafe", () => {
 		it("gives the last failure converted once, not once per attempt over again", async () => {
 			const flaky = buildFlaky(5);
 
-			const retried = safeHttp(flaky.fn, "3/1s/1/1s");
+			const retried = safeHttp(flaky.fn, "3x/1s/1/1s");
 			await vi.advanceTimersByTimeAsync(2_000);
 			const error = (await retried).error();
 

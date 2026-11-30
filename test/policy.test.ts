@@ -31,7 +31,7 @@ describe("readPolicy, given a policy in full", () => {
 describe("readPolicy, given a shorthand", () => {
 	it("reads attempts / initial interval / coefficient / maximum interval", () => {
 		// 1 × 60,000 and 2 × 60,000.
-		expect(readPolicy("5/1m/2/2m")).toEqual({
+		expect(readPolicy("5x/1m/2/2m")).toEqual({
 			maximumAttempts: 5,
 			initialInterval: 60_000,
 			backoffCoefficient: 2,
@@ -41,7 +41,7 @@ describe("readPolicy, given a shorthand", () => {
 
 	it("reads fractions and every unit", () => {
 		// 0.5 × 1,000; 1.5 × 3,600,000.
-		expect(readPolicy("10/0.5s/1.5/1.5h")).toEqual({
+		expect(readPolicy("10x/0.5s/1.5/1.5h")).toEqual({
 			maximumAttempts: 10,
 			initialInterval: 500,
 			backoffCoefficient: 1.5,
@@ -51,22 +51,29 @@ describe("readPolicy, given a shorthand", () => {
 
 	it("throws for too few or too many parts", () => {
 		// @ts-expect-error untyped code can pass any string
-		expect(() => readPolicy("5/1m/2")).toThrow('Not a retry policy: "5/1m/2"');
+		expect(() => readPolicy("5x/1m/2")).toThrow('Not a retry policy: "5x/1m/2"');
 		// @ts-expect-error untyped code can pass any string
-		expect(() => readPolicy("5/1m/2/2m/1")).toThrow('Not a retry policy: "5/1m/2/2m/1"');
+		expect(() => readPolicy("5x/1m/2/2m/1")).toThrow('Not a retry policy: "5x/1m/2/2m/1"');
+	});
+
+	it("throws for attempts without their x, or an x without its number", () => {
+		// @ts-expect-error the attempts have no "x"
+		expect(() => readPolicy("5/1m/2/2m")).toThrow('Not a retry policy: "5/1m/2/2m"');
+		// @ts-expect-error the attempts are an "x" alone
+		expect(() => readPolicy("x/1m/2/2m")).toThrow('Not a retry policy: "x/1m/2/2m"');
 	});
 
 	it("throws for each part that is not what it should be", () => {
 		// @ts-expect-error the attempts are no number
-		expect(() => readPolicy("five/1m/2/2m")).toThrow('Not a retry policy: "five/1m/2/2m"');
+		expect(() => readPolicy("fivex/1m/2/2m")).toThrow('Not a retry policy: "fivex/1m/2/2m"');
 		// @ts-expect-error the initial interval is no duration
-		expect(() => readPolicy("5/soon/2/2m")).toThrow('Not a retry policy: "5/soon/2/2m"');
+		expect(() => readPolicy("5x/soon/2/2m")).toThrow('Not a retry policy: "5x/soon/2/2m"');
 		// @ts-expect-error the coefficient is no number
-		expect(() => readPolicy("5/1m/twice/2m")).toThrow('Not a retry policy: "5/1m/twice/2m"');
+		expect(() => readPolicy("5x/1m/twice/2m")).toThrow('Not a retry policy: "5x/1m/twice/2m"');
 		// @ts-expect-error the maximum interval has no unit
-		expect(() => readPolicy("5/1m/2/1000")).toThrow('Not a retry policy: "5/1m/2/1000"');
+		expect(() => readPolicy("5x/1m/2/1000")).toThrow('Not a retry policy: "5x/1m/2/1000"');
 		// @ts-expect-error the initial interval is empty
-		expect(() => readPolicy("5//2/2m")).toThrow('Not a retry policy: "5//2/2m"');
+		expect(() => readPolicy("5x//2/2m")).toThrow('Not a retry policy: "5x//2/2m"');
 	});
 });
 

@@ -128,7 +128,7 @@ describe("retry", () => {
 	it("takes the policy as a shorthand", async () => {
 		const flaky = buildFlaky(3);
 
-		const retried = retry(flaky.fn, "5/1m/2/2m", toError);
+		const retried = retry(flaky.fn, "5x/1m/2/2m", toError);
 		// 1 min after the 1st failure, then 1 × 2 = 2 min, then 2 × 2 = 4 held at 2 min.
 		await vi.advanceTimersByTimeAsync(60_000 + 120_000);
 		expect(flaky.calls.count).toBe(3);
@@ -144,7 +144,7 @@ describe("retry", () => {
 		const flaky = buildFlaky(0);
 
 		// @ts-expect-error untyped code can pass any string
-		expect(() => retry(flaky.fn, "5/1m/2", toError)).toThrow('Not a retry policy: "5/1m/2"');
+		expect(() => retry(flaky.fn, "5x/1m/2", toError)).toThrow('Not a retry policy: "5x/1m/2"');
 		// @ts-expect-error untyped code can pass any string
 		expect(() => retry(flaky.fn, { ...POLICY, initialInterval: "soon" }, toError)).toThrow(
 			'Not a duration: "soon"',

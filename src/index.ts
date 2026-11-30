@@ -7,7 +7,7 @@
  *   const user = await safe(() => fetchUser(id), {   → Result, after up to 3 attempts
  *     maximumAttempts: 3, initialInterval: "500ms", backoffCoefficient: 2, maximumInterval: "5s",
  *   });
- *   const user = await safe(() => fetchUser(id), "3/500ms/2/5s");   → the same policy, shorthand
+ *   const user = await safe(() => fetchUser(id), "3x/500ms/2/5s");  → the same policy, shorthand
  *
  * `createSafe` makes a `safe` whose errors are a type of your own, from what turns a throw into one:
  *

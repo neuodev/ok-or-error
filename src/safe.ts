@@ -6,7 +6,7 @@
  *   safe(save(row))               → SafePromise: awaited, a Result
  *   safe(() => save(row))         → SafePromise, also catching a throw before the promise exists
  *   safe(() => save(row), policy) → SafePromise, trying again as the policy says
- *   safe(() => save(row), "5/1m/2/2m") → the same, the policy written as a shorthand
+ *   safe(() => save(row), "5x/1m/2/2m") → the same, the policy written as a shorthand
  *
  * Give it the promise when nothing in `save(row)` can throw before the promise exists, as the argument
  * is worked out before `safe` is entered. Give it a function otherwise, or for several statements.
@@ -47,7 +47,7 @@ export type Safe<E extends Error> = {
 	<R>(fn: () => R): SafeOf<R, E>;
 	/**
 	 * Runs a function, and again after a wait each time it fails, as `policy` says, in full or as a
-	 * shorthand ("5/1m/2/2m"). Its Result is the first success, or the last failure. Only a function
+	 * shorthand ("5x/1m/2/2m"). Its Result is the first success, or the last failure. Only a function
 	 * can be tried again, as a promise has already started:
 	 *
 	 *   3 attempts: fails, fails, succeeds → its value, after waits of 500 and 1,000 ms
