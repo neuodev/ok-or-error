@@ -9,10 +9,15 @@
  *   });
  *   const user = await safe(() => fetchUser(id), "3/500ms/2/5s");   → the same policy, shorthand
  *
+ * `createSafe` makes a `safe` whose errors are a type of your own, from what turns a throw into one:
+ *
+ *   const safeHttp = createSafe((thrown) => HttpError.from(thrown));
+ *   const user = await safeHttp(fetchUser(id));      → Result<User, HttpError>
+ *
  * Result is exported as a type only: results come from `safe`, never `new`.
  */
 export type { RetryPolicy, RetryShorthand } from "@/policy";
-export type { Errored, Result, Succeeded } from "@/result";
-export { type SafeOf, safe } from "@/safe";
+export type { Convert, Errored, Result, Succeeded } from "@/result";
+export { createSafe, type Safe, type SafeOf, safe } from "@/safe";
 export type { SafePromise } from "@/settle";
 export type { Duration, DurationText } from "@/time";

@@ -1,7 +1,9 @@
+import { DbError, HttpError, toHttpError } from "@test/errors";
 import { buildFlaky } from "@test/flaky";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RetryPolicy } from "@/policy";
-import { safe } from "@/safe";
+import type { Result } from "@/result";
+import { createSafe, type Safe, safe } from "@/safe";
 
 describe("safe, given a function", () => {
 	it("returns the value of a function that succeeds, at once", () => {
@@ -167,5 +169,83 @@ describe("safe's types", () => {
 		expect(() => safe(call, "1/1s/1")).toThrow("Not a retry policy");
 		// @ts-expect-error an interval needs its unit
 		expect(() => safe(call, "1/1000/1/1s")).toThrow("Not a retry policy");
+	});
+});
+
+describe("createSafe", () => {
+	/** A safe whose errors are HttpErrors. */
+	const safeHttp = createSafe(toHttpError);
+
+	/** A safe whose errors are DbErrors, every failure blamed on the users table. */
+	const safeDb = createSafe((thrown) => new DbError("users", { cause: thrown }));
+
+	it("gives the plain safe's Results, its errors of the type it converts to", () => {
+		const result = safeHttp(() => {
+			throw new HttpError(404);
+		});
+
+		if (!result.errored()) throw new Error("expected a failure");
+		// Compiles only because the error is an HttpError, not just an Error.
+		const status: number = result.error().status;
+		expect(status).toBe(404);
+	});
+
+	it("converts anything else thrown, keeping it as the cause", () => {
+		const reset = new Error("reset");
+
+		const result = safeHttp(() => {
+			throw reset;
+		});
+
+		expect(result.error()).toBeInstanceOf(HttpError);
+		expect(result.error()).toMatchObject({ status: 500, cause: reset });
+	});
+
+	it("converts a rejection, whether given the promise or a function returning it", async () => {
+		const given = await safeHttp(Promise.reject(new HttpError(503)));
+		const called = await safeDb(() => Promise.reject(new Error("locked")));
+
+		expect(given.error()?.status).toBe(503);
+		expect(called.error()?.table).toBe("users");
+		expect(called.error()?.cause).toMatchObject({ message: "locked" });
+	});
+
+	it("keeps successes as they are", async () => {
+		expect(safeHttp(() => 1).unwrap()).toBe(1);
+		await expect(safeDb(Promise.resolve("row")).unwrap()).resolves.toBe("row");
+	});
+
+	describe("with a policy", () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it("gives the last failure converted once, not once per attempt over again", async () => {
+			const flaky = buildFlaky(5);
+
+			const retried = safeHttp(flaky.fn, "3/1s/1/1s");
+			await vi.advanceTimersByTimeAsync(2_000);
+			const error = (await retried).error();
+
+			expect(error).toMatchObject({ status: 500 });
+			expect(error?.cause).toMatchObject({ message: "failure 3" });
+		});
+	});
+
+	it("types every Result and SafePromise with its error", async () => {
+		const fromPromise: Result<number, HttpError> = await safeHttp(Promise.resolve(1));
+		const fromCall: Result<number, DbError> = safeDb(() => 1);
+		const typed: Safe<HttpError> = safeHttp;
+
+		expect(fromPromise.unwrap()).toBe(1);
+		expect(fromCall.unwrap()).toBe(1);
+		expect(typed).toBe(safeHttp);
+		// @ts-expect-error a DbError is not an HttpError
+		const wrong: Result<number, HttpError> = safeDb(() => 1);
+		expect(wrong.unwrap()).toBe(1);
 	});
 });

@@ -1,11 +1,12 @@
 /**
  * Turning a promise, or a call, into a Result: what `safe` does once it knows it was given no retry
- * policy, and what each of its attempts does when it was.
+ * policy, and what each of its attempts does when it was. What was thrown becomes the Result's error
+ * through `convert` (Convert), once: `toError` for the plain `safe`, the caller's for `createSafe`.
  */
-import { Result, toError } from "@/result";
+import { type Convert, Result } from "@/result";
 
 /** Awaited, a Result, as it never rejects; or unwrapped in one step with `await safe(p).unwrap()`. */
-export type SafePromise<T> = Promise<Result<T>> & {
+export type SafePromise<T, E extends Error = Error> = Promise<Result<T, E>> & {
 	/** The value, or a rejection with the error, as Result's unwrap. */
 	unwrap(message?: string): Promise<T>;
 };
@@ -23,41 +24,57 @@ export function isThenable(value: unknown): value is PromiseLike<unknown> {
 	);
 }
 
+/** The promise as a SafePromise: its value, or what it rejected with, as `convert` makes it. */
+export function settle<T, E extends Error>(
+	promise: PromiseLike<T>,
+	convert: Convert<E>,
+): SafePromise<T, E> {
+	return attachUnwrap(settleToResult(promise, convert));
+}
+
 /**
- * The promise as a SafePromise. Attached rather than subclassing Promise, whose then() would construct
- * the subclass, and made on call, so a result nobody unwraps never becomes an unhandled rejection.
+ * A promise of a Result as a SafePromise, by attaching `unwrap`. Attached rather than subclassing
+ * Promise, whose then() would construct the subclass, and made on call, so a result nobody unwraps
+ * never becomes an unhandled rejection.
  */
-export function settle<T>(promise: PromiseLike<T>): SafePromise<T> {
-	const settled = settleToResult(promise);
+export function attachUnwrap<T, E extends Error>(
+	settled: Promise<Result<T, E>>,
+): SafePromise<T, E> {
 	return Object.assign(settled, {
 		unwrap: (message?: string) => settled.then((result) => result.unwrap(message)),
 	});
 }
 
-/** Awaits the promise into a Result: its value, or what it rejected with, as an Error. */
-async function settleToResult<T>(promise: PromiseLike<T>): Promise<Result<T>> {
+/** Awaits the promise into a Result: its value, or what it rejected with, as `convert` makes it. */
+async function settleToResult<T, E extends Error>(
+	promise: PromiseLike<T>,
+	convert: Convert<E>,
+): Promise<Result<T, E>> {
 	try {
 		return Result.ok(await promise);
 	} catch (error) {
-		return Result.err<T>(toError(error));
+		return Result.err<T, E>(convert(error));
 	}
 }
 
 /**
  * Calls `fn`, here, so a throw before any promise exists is caught too: a Result of what it returns,
- * or a SafePromise when that is a promise.
+ * or a SafePromise when that is a promise. What it throws or rejects with goes through `convert`.
  *
  *   () => 1                       → Result, 1
  *   () => { throw boom }          → Result, boom, which also awaits like a promise (buildFailure)
  *   async () => 1                 → SafePromise, 1
  */
-export function settleCall(fn: () => unknown): Result<unknown> | SafePromise<unknown> {
+export function settleCall<E extends Error>(
+	fn: () => unknown,
+	convert: Convert<E>,
+): Result<unknown, E> | SafePromise<unknown, E> {
 	try {
 		const value = fn();
-		if (isThenable(value)) return settle(value);
+		if (isThenable(value)) return settle(value, convert);
 		return Result.ok(value);
 	} catch (error) {
-		return buildFailure(toError(error));
+		return buildFailure(convert(error));
 	}
 }
 
@@ -67,9 +84,9 @@ export function settleCall(fn: () => unknown): Result<unknown> | SafePromise<unk
  * and one awaiting it or calling `.then`, who gets a plain Result. Its `unwrap` throws at once, which in
  * `await safe(fn).unwrap()` is the same as a rejection.
  */
-function buildFailure(error: Error): Result<never> {
-	const settled = Promise.resolve(Result.err<never>(error));
-	return Object.assign(Result.err<never>(error), {
+function buildFailure<E extends Error>(error: E): Result<never, E> {
+	const settled = Promise.resolve(Result.err<never, E>(error));
+	return Object.assign(Result.err<never, E>(error), {
 		// biome-ignore lint/suspicious/noThenProperty: awaiting this is the point, as said above.
 		then: settled.then.bind(settled),
 		catch: settled.catch.bind(settled),

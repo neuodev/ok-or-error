@@ -2,7 +2,8 @@
 
 ## The package
 
-- `ok-or-error` is a TypeScript package published to npm: `safe` and the types it returns. Its
+- `ok-or-error` is a TypeScript package published to npm: `safe`, `createSafe` (a `safe` whose errors
+  are a type of your own) and the types they return. Its
   public surface is what `src/index.ts` exports; anything else in `src/` is internal and may change.
 - It runs in Node, Workers and browsers, so `src/` assumes no runtime's globals (`tsconfig.json`,
   `types: []`): a global it needs is declared where it is used (`setTimeout` in `src/time.ts`).

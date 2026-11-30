@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
-
-import type { Result } from "@/result";
-import { isThenable, type SafePromise, settle, settleCall } from "@/settle";
+import { HttpError, toHttpError } from "@test/errors";
+import { describe, expect, it, vi } from "vitest";
+import { type Result, toError } from "@/result";
+import { attachUnwrap, isThenable, type SafePromise, settle, settleCall } from "@/settle";
 
 describe("isThenable", () => {
 	it("knows a promise, and anything else with a then() to call", () => {
@@ -33,34 +33,45 @@ describe("isThenable", () => {
 
 describe("settle", () => {
 	it("resolves to a success with what the promise resolved to", async () => {
-		const result = await settle(Promise.resolve(1));
+		const result = await settle(Promise.resolve(1), toError);
 
 		expect(result.unwrap()).toBe(1);
 	});
 
 	it("resolves to a failure with what the promise rejected with, never rejecting", async () => {
-		const result = await settle(Promise.reject(new Error("no")));
+		const result = await settle(Promise.reject(new Error("no")), toError);
 
 		expect(result.error()?.message).toBe("no");
 	});
 
 	it("turns a rejection with a non-Error into an Error, keeping it as the cause", async () => {
-		const result = await settle(Promise.reject("a string"));
+		const result = await settle(Promise.reject("a string"), toError);
 
 		expect(result.error()).toMatchObject({ message: "a string", cause: "a string" });
 	});
 
+	it("converts the rejection with the converter given, once", async () => {
+		const reset = new Error("reset");
+		const convert = vi.fn(toHttpError);
+
+		const result = await settle(Promise.reject(reset), convert);
+
+		expect(result.error()).toBeInstanceOf(HttpError);
+		expect(result.error()).toMatchObject({ status: 500, cause: reset });
+		expect(convert).toHaveBeenCalledOnce();
+	});
+
 	it("unwraps in one step: the value, or a rejection with the error or the message", async () => {
-		await expect(settle(Promise.resolve(1)).unwrap()).resolves.toBe(1);
-		await expect(settle(Promise.reject(new Error("no"))).unwrap()).rejects.toThrow("no");
-		await expect(settle(Promise.reject(new Error("no"))).unwrap("saving")).rejects.toThrow(
+		await expect(settle(Promise.resolve(1), toError).unwrap()).resolves.toBe(1);
+		await expect(settle(Promise.reject(new Error("no")), toError).unwrap()).rejects.toThrow("no");
+		await expect(settle(Promise.reject(new Error("no")), toError).unwrap("saving")).rejects.toThrow(
 			"saving",
 		);
 	});
 
 	it("settles Node's own promises, keeping the Error Node gave", async () => {
-		const slept = await settle(wait(10, "slept"));
-		const read = await settle(readFile("/ok-or-error/no/such/file"));
+		const slept = await settle(wait(10, "slept"), toError);
+		const read = await settle(readFile("/ok-or-error/no/such/file"), toError);
 
 		expect(slept.unwrap()).toBe("slept");
 		expect(read.error()).toMatchObject({ code: "ENOENT" });
@@ -70,7 +81,18 @@ describe("settle", () => {
 		// biome-ignore lint/suspicious/noThenProperty: a thenable that is not a Promise is what this tests.
 		const thenable: PromiseLike<number> = { then: (done) => Promise.resolve(1).then(done) };
 
-		expect((await settle(thenable)).unwrap()).toBe(1);
+		expect((await settle(thenable, toError)).unwrap()).toBe(1);
+	});
+});
+
+describe("attachUnwrap", () => {
+	it("makes a promise of a Result unwrap in one step, keeping it the same promise", async () => {
+		const settled = Promise.resolve(toResult(settleCall(() => 1, toError)));
+
+		const safePromise = attachUnwrap(settled);
+
+		expect(safePromise).toBe(settled);
+		await expect(safePromise.unwrap()).resolves.toBe(1);
 	});
 });
 
@@ -81,46 +103,54 @@ describe("settleCall", () => {
 	}
 
 	it("gives a Result at once for a value", () => {
-		const result = settleCall(() => 42);
+		const result = settleCall(() => 42, toError);
 
 		expect("then" in result).toBe(false);
 		expect(result.unwrap()).toBe(42);
 	});
 
 	it("gives a SafePromise for a promise", async () => {
-		const result = settleCall(async () => "done");
+		const result = settleCall(async () => "done", toError);
 
 		expect(result).toBeInstanceOf(Promise);
 		expect((await result).unwrap()).toBe("done");
 	});
 
-	/** The Result settleCall gave at once; fails the test when it gave a SafePromise instead. */
-	function readNow(settled: Result<unknown> | SafePromise<unknown>): Result<unknown> {
-		if (settled instanceof Promise) throw new Error("expected a Result at once");
-		return settled;
-	}
-
 	it("gives a failed Result for a throw, readable at once", () => {
-		const result = readNow(settleCall(throwsFirst));
+		const result = toResult(settleCall(throwsFirst, toError));
 
 		expect(result.errored()).toBe(true);
 		expect(result.error()?.message).toBe("now");
 	});
 
 	it("turns a thrown non-Error into an Error, keeping it as the cause", () => {
-		const result = readNow(
+		const result = toResult(
 			settleCall(() => {
 				throw "a string";
-			}),
+			}, toError),
 		);
 
 		expect(result.error()).toMatchObject({ message: "a string", cause: "a string" });
 	});
 
+	it("converts a throw, or a rejection, with the converter given", async () => {
+		const thrown = toResult(settleCall(throwsFirst, toHttpError));
+		const rejected = await settleCall(() => Promise.reject(new HttpError(404)), toHttpError);
+
+		expect(thrown.error()).toMatchObject({ status: 500 });
+		expect(rejected.error()).toMatchObject({ status: 404 });
+	});
+
 	it("gives a plain Result for a throw when awaited, as a promise would", async () => {
-		const result = await settleCall(throwsFirst);
+		const result = await settleCall(throwsFirst, toError);
 
 		expect(result.error()?.message).toBe("now");
 		expect("then" in result).toBe(false);
 	});
 });
+
+/** The Result settleCall gave at once; fails the test when it gave a SafePromise instead. */
+function toResult<E extends Error>(settled: Result<unknown, E> | SafePromise<unknown, E>) {
+	if (settled instanceof Promise) throw new Error("expected a Result at once");
+	return settled;
+}
