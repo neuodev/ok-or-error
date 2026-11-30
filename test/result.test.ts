@@ -1,4 +1,4 @@
-import { HttpError } from "@test/errors";
+import { DbError, HttpError } from "@test/errors";
 import { describe, expect, it, vi } from "vitest";
 
 import { Result, toError } from "@/result";
@@ -112,6 +112,31 @@ describe("Result.ok", () => {
 		expect(test).not.toHaveBeenCalled();
 	});
 
+	it("gives the Result andThen's function gives, a success or a failure", () => {
+		const boom = new Error("boom");
+
+		expect(
+			Result.ok(2)
+				.andThen((n) => Result.ok(n * 2))
+				.unwrap(),
+		).toBe(4);
+		expect(
+			Result.ok(2)
+				.andThen(() => Result.err(boom))
+				.err(),
+		).toBe(boom);
+	});
+
+	it("types andThen's Result with either step's error", () => {
+		const user = Result.ok<number, HttpError>(1);
+
+		const orders = user.andThen(() => Result.err<string[], DbError>(new DbError("orders")));
+
+		// Compiles only because the chain's error is HttpError | DbError, not either alone.
+		const error: HttpError | DbError | undefined = orders.err();
+		expect(error).toBeInstanceOf(DbError);
+	});
+
 	it("lets what map's function throws escape", () => {
 		expect(() =>
 			Result.ok(1).map(() => {
@@ -147,6 +172,16 @@ describe("Result.err", () => {
 
 		expect(mapped.err()).toBe(boom);
 		expect(double).not.toHaveBeenCalled();
+	});
+
+	it("keeps the same error through andThen, never calling its function", () => {
+		const boom = new HttpError(404);
+		const next = vi.fn((value: number) => Result.ok(value * 2));
+
+		const chained = Result.err<number, HttpError>(boom).andThen(next);
+
+		expect(chained.err()).toBe(boom);
+		expect(next).not.toHaveBeenCalled();
 	});
 
 	it("maps the error into a new Result, of the Error type mapErr's function returns", () => {

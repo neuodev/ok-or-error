@@ -89,6 +89,20 @@ export class Result<T, E extends Error = Error> {
 	}
 
 	/**
+	 * The Result `fn` gives for the value, or the same failure, `fn` never called: a next step that
+	 * can fail too, so a chain stops at its first failure. Unlike Rust's, the step's error may be of
+	 * another type, the chain's then either: `Result<User, HttpError>` and a step failing with a
+	 * DbError give `Result<Order[], HttpError | DbError>`. What `fn` throws escapes:
+	 *   ok(user).andThen((u) => safe(() => parse(u.bio)))   → parse's Result
+	 *   ok(user).andThen(() => err(boom))                    → err(boom)
+	 *   err(boom).andThen((u) => ok(u.name))                 → err(boom), fn never called
+	 */
+	andThen<U, F extends Error = E>(fn: (value: T) => Result<U, F>): Result<U, E | F> {
+		if (!this.outcome.ok) return Result.err<U, E | F>(this.outcome.error);
+		return fn(this.outcome.value);
+	}
+
+	/**
 	 * A Result of what `fn` makes of the error, or the same success, `fn` never called. Unlike Rust's,
 	 * the new error must be an Error too, as every Result's is. What `fn` throws escapes:
 	 *   err(reset).mapErr((e) => new HttpError(503, { cause: e }))  → err(HttpError 503)

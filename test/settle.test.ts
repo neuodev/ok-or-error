@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
-import { HttpError, toHttpError } from "@test/errors";
+import { DbError, HttpError, toHttpError } from "@test/errors";
 import { describe, expect, it, vi } from "vitest";
-import { type Result, toError } from "@/result";
+import { Result, toError } from "@/result";
 import { buildSafePromise, isThenable, type SafePromise, settle, settleCall } from "@/settle";
 
 describe("isThenable", () => {
@@ -178,6 +178,48 @@ describe("buildSafePromise", () => {
 		await expect(succeeded.isErrAnd(() => true)).resolves.toBe(false);
 		await expect(failed.isErrAnd((error) => error.status === 404)).resolves.toBe(true);
 		await expect(failed.isOkAnd(() => true)).resolves.toBe(false);
+	});
+
+	it("chains an async step in one step, awaiting the SafePromise it gives", async () => {
+		const user = settle(Promise.resolve({ id: 7 }), toError);
+
+		const orders = user.andThen((value) =>
+			settle(Promise.resolve([`order of ${value.id}`]), toError),
+		);
+
+		await expect(orders.unwrap()).resolves.toEqual(["order of 7"]);
+	});
+
+	it("chains a step giving a plain Result", async () => {
+		const doubled = settle(Promise.resolve(2), toError).andThen((n) => Result.ok(n * 2));
+
+		await expect(doubled.unwrap()).resolves.toBe(4);
+	});
+
+	it("stops at the first failure, typed with either step's error", async () => {
+		const missing = new HttpError(404);
+		const toDbError = (thrown: unknown) => new DbError("orders", { cause: thrown });
+		const next = vi.fn(() => settle(Promise.resolve(["order"]), toDbError));
+
+		const fromFirst = settle(Promise.reject(missing), toHttpError).andThen(next);
+		const fromSecond = settle(Promise.resolve(1), toHttpError).andThen(() =>
+			settle(Promise.reject(new Error("locked")), toDbError),
+		);
+
+		// Compile only because each chain's error is HttpError | DbError.
+		const first: HttpError | DbError | undefined = (await fromFirst).err();
+		const second: HttpError | DbError | undefined = (await fromSecond).err();
+		expect(first).toBe(missing);
+		expect(next).not.toHaveBeenCalled();
+		expect(second).toBeInstanceOf(DbError);
+	});
+
+	it("rejects with what andThen's function throws, its only way to reject", async () => {
+		const chained = settle(Promise.resolve(1), toError).andThen(() => {
+			throw new Error("boom");
+		});
+
+		await expect(chained).rejects.toThrow("boom");
 	});
 
 	it("rejects with what map's function throws, its only way to reject", async () => {
