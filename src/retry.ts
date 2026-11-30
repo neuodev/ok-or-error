@@ -65,7 +65,7 @@ async function attemptFrom({
  *   "500ms", coefficient 2, maximum "5s": after the 1st → 500 × 2⁰ = 500; the 3rd → 500 × 2² =
  *   2,000; the 5th → 500 × 2⁴ = 8,000, held at 5,000
  */
-export function retryInterval({
+function retryInterval({
 	policy,
 	attempt,
 }: {

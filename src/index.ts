@@ -11,7 +11,7 @@
  * Result is exported as a type only: results come from `safe`, never `new`.
  */
 export type { Errored, Result, Succeeded } from "@/result";
-export { type RetryPolicy, retryInterval } from "@/retry";
+export type { RetryPolicy } from "@/retry";
 export { type SafeOf, safe } from "@/safe";
 export type { SafePromise } from "@/settle";
 export type { Duration } from "@/time";

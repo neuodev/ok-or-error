@@ -1,6 +1,6 @@
 import { buildEager, buildFlaky } from "@test/flaky";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type RetryPolicy, retry, retryInterval } from "@/retry";
+import { type RetryPolicy, retry } from "@/retry";
 
 /** Three attempts, 500 ms after the first failure, doubling, up to 5 s. */
 const POLICY: RetryPolicy = {
@@ -73,26 +73,39 @@ describe("retry", () => {
 
 		await expect(unwrapped).resolves.toBe("done");
 	});
-});
 
-describe("retryInterval", () => {
-	it("grows the first wait by the coefficient each failure, held at the maximum", () => {
-		const policy: RetryPolicy = { ...POLICY, maximumAttempts: 10 };
+	it("holds the growing wait at the maximum", async () => {
+		const flaky = buildFlaky(5);
 
-		// 500 × 2⁰, × 2¹, × 2², × 2³ = 4,000, × 2⁴ = 8,000 held at 5,000.
-		expect([1, 2, 3, 4, 5].map((attempt) => retryInterval({ policy, attempt }))).toEqual([
-			500, 1_000, 2_000, 4_000, 5_000,
-		]);
+		const retried = retry(flaky.fn, { ...POLICY, maximumAttempts: 6 });
+		// 500 × 2⁰ + × 2¹ + × 2² + × 2³ = 500 + 1,000 + 2,000 + 4,000 = 7,500 ms for four waits.
+		await vi.advanceTimersByTimeAsync(7_500);
+		expect(flaky.calls.count).toBe(5);
+		// The 5th wait: 500 × 2⁴ = 8,000, held at 5,000 ms.
+		await vi.advanceTimersByTimeAsync(4_999);
+		expect(flaky.calls.count).toBe(5);
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect((await retried).unwrap()).toBe("done");
+		expect(flaky.calls.count).toBe(6);
 	});
 
-	it("waits the same each time with a coefficient of 1, and takes milliseconds as numbers", () => {
+	it("waits the same each time with a coefficient of 1, and takes milliseconds as numbers", async () => {
+		const flaky = buildFlaky(2);
 		const policy: RetryPolicy = {
-			maximumAttempts: 5,
+			maximumAttempts: 3,
 			initialInterval: 2_000,
 			backoffCoefficient: 1,
 			maximumInterval: 2_000,
 		};
 
-		expect([1, 4].map((attempt) => retryInterval({ policy, attempt }))).toEqual([2_000, 2_000]);
+		const retried = retry(flaky.fn, policy);
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(flaky.calls.count).toBe(2);
+		await vi.advanceTimersByTimeAsync(1_999);
+		expect(flaky.calls.count).toBe(2);
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect((await retried).unwrap()).toBe("done");
 	});
 });
