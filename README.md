@@ -1,7 +1,8 @@
 # ok-or-error
 
-**Failures as values instead of `try`/`catch`.** One function, `safe`, wraps any call or promise
-and gives back a `Result` whose type says what came back, with retries and typed errors built in.
+**Declarative error handling for TypeScript, inspired by Rust's `Result`.** One function, `safe`,
+wraps any call or promise and gives back a value or an error, typed, never thrown: retries and
+error types of your own built in.
 
 [![npm](https://img.shields.io/npm/v/ok-or-error)](https://www.npmjs.com/package/ok-or-error)
 ![types](https://img.shields.io/badge/types-included-blue)
@@ -12,8 +13,8 @@ and gives back a `Result` whose type says what came back, with retries and typed
 ```ts
 import { safe } from "ok-or-error";
 
-const user = await safe(() => fetchUser(id), "3x/500ms/2/5s"); // up to 3 attempts, backing off
-if (user.errored()) return log.warn(user.error().message);      // error() is an Error here
+const user = await safe(fetchUser(id), "3x/500ms/2/5s"); // up to 3 attempts, backing off
+if (user.errored()) return log.warn(user.error().message); // error() is an Error here
 render(user.unwrap());
 ```
 
@@ -59,21 +60,22 @@ The failure is a value: you can return it, log it, pass it on, or decide on it l
 
 `safe` takes a promise, or a function, and its return type follows what you give it:
 
-| You write                         | You get                                   |
-| --------------------------------- | ----------------------------------------- |
-| `safe(() => JSON.parse(text))`    | `Result<any>`, at once                    |
-| `safe(() => total(cart))`         | `Result<number>`, at once                 |
-| `safe(save(row))`                 | `SafePromise<Row>`: awaited, a `Result`   |
-| `safe(() => save(row))`           | `SafePromise<Row>`, also catching a throw before the promise exists |
-| `safe(() => save(row), policy)`   | `SafePromise<Row>`, trying again as the policy says |
+| You write                       | You get                                                             |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `safe(() => JSON.parse(text))`  | `Result<any>`, at once                                              |
+| `safe(() => total(cart))`       | `Result<number>`, at once                                           |
+| `safe(save(row))`               | `SafePromise<Row>`: awaited, a `Result`                             |
+| `safe(() => save(row))`         | `SafePromise<Row>`, also catching a throw before the promise exists |
+| `safe(() => save(row), policy)` | `SafePromise<Row>`, trying again as the policy says                 |
 
 Pass the **promise** when nothing in `save(row)` can throw before the promise exists, as the
 argument is evaluated before `safe` is entered. Pass a **function** otherwise, or to wrap several
 statements:
 
 ```ts
-const saved = await safe(db.insert(row));             // a promise: settled
-const report = await safe(async () => {               // a block: run and settled
+const saved = await safe(db.insert(row)); // a promise: settled
+const report = await safe(async () => {
+  // a block: run and settled
   const rows = await db.select(query);
   return summarize(rows);
 });
@@ -83,12 +85,12 @@ const report = await safe(async () => {               // a block: run and settle
 
 A `Result<T, E>` holds a value `T` or an error `E` (an `Error` unless you choose otherwise):
 
-| Method             | Gives                                                              |
-| ------------------ | ------------------------------------------------------------------ |
+| Method             | Gives                                                                |
+| ------------------ | -------------------------------------------------------------------- |
 | `errored()`        | `true` on a failure; narrows the result, so `error()` is then an `E` |
-| `succeeded()`      | `true` on a success; `error()` is then `undefined`                 |
-| `error()`          | the error, or `undefined` on a success                             |
-| `unwrap()`         | the value, or throws the error                                     |
+| `succeeded()`      | `true` on a success; `error()` is then `undefined`                   |
+| `error()`          | the error, or `undefined` on a success                               |
+| `unwrap()`         | the value, or throws the error                                       |
 | `unwrap("saving")` | the value, or throws `Error("saving")` with the error as its `cause` |
 
 ```ts
@@ -116,10 +118,10 @@ waiting longer each time. Its `Result` is the first success, or the last failure
 
 ```ts
 const user = await safe(() => fetchUser(id), {
-  maximumAttempts: 3,       // attempts in all, the first included: 1 never retries
+  maximumAttempts: 3, // attempts in all, the first included: 1 never retries
   initialInterval: "500ms", // the wait after the first failure
-  backoffCoefficient: 2,    // each wait is the one before × this: 2 doubles, 1 keeps it
-  maximumInterval: "5s",    // the longest a wait grows to
+  backoffCoefficient: 2, // each wait is the one before × this: 2 doubles, 1 keeps it
+  maximumInterval: "5s", // the longest a wait grows to
 });
 ```
 
@@ -133,13 +135,13 @@ const user = await safe(() => fetchUser(id), "3x/500ms/2/5s");
 The wait after failure _n_ is `initial × coefficient^(n − 1)`, capped at `maximum`. For
 `"5x/500ms/2/1.5s"`:
 
-| Attempt fails | Wait before the next                 |
-| ------------- | ------------------------------------ |
-| 1st           | 500 × 2⁰ = 500 ms                    |
-| 2nd           | 500 × 2¹ = 1,000 ms                  |
+| Attempt fails | Wait before the next                  |
+| ------------- | ------------------------------------- |
+| 1st           | 500 × 2⁰ = 500 ms                     |
+| 2nd           | 500 × 2¹ = 1,000 ms                   |
 | 3rd           | 500 × 2² = 2,000 → capped at 1,500 ms |
 | 4th           | 500 × 2³ = 4,000 → capped at 1,500 ms |
-| 5th           | none: the 5th failure is the Result  |
+| 5th           | none: the 5th failure is the Result   |
 
 Only a function can be retried, since a promise has already started: `safe(promise, policy)` is
 a type error. An invalid policy (only reachable from untyped code) throws at once, before the
@@ -158,7 +160,10 @@ whatever was thrown into one:
 import { createSafe } from "ok-or-error";
 
 class HttpError extends Error {
-  constructor(readonly status: number, options?: ErrorOptions) {
+  constructor(
+    readonly status: number,
+    options?: ErrorOptions,
+  ) {
     super(`HTTP ${status}`, options);
   }
 }
@@ -176,19 +181,19 @@ already included. It must not throw: what it throws escapes `safe`.
 
 ## API
 
-| Export                 | Kind     | What it is                                                     |
-| ---------------------- | -------- | -------------------------------------------------------------- |
-| `safe`                 | function | Wraps a promise or function into a `Result`, optionally retrying |
-| `createSafe(convert)`  | function | Makes a `safe` whose errors are the type `convert` returns     |
-| `Result<T, E>`         | type     | A value `T` or an error `E`; results come from `safe`, never `new` |
-| `Succeeded`, `Errored` | type     | A `Result` known to have succeeded or failed                   |
-| `SafePromise<T, E>`    | type     | A promise of a `Result` that never rejects, with `.unwrap()`   |
-| `Safe<E>`              | type     | The type of a `safe` whose errors are `E`                      |
-| `SafeOf<R, E>`         | type     | What `safe` returns for a function returning `R`               |
-| `Convert<E>`           | type     | `(thrown: unknown) => E`, what `createSafe` takes              |
-| `RetryPolicy`          | type     | A retry policy written in full                                 |
-| `RetryPolicyShorthand` | type     | A retry policy as `"3x/500ms/2/5s"`                             |
-| `Duration`, `DurationText` | type | `"500ms"`, `"1.5m"`, or a number of milliseconds               |
+| Export                     | Kind     | What it is                                                         |
+| -------------------------- | -------- | ------------------------------------------------------------------ |
+| `safe`                     | function | Wraps a promise or function into a `Result`, optionally retrying   |
+| `createSafe(convert)`      | function | Makes a `safe` whose errors are the type `convert` returns         |
+| `Result<T, E>`             | type     | A value `T` or an error `E`; results come from `safe`, never `new` |
+| `Succeeded`, `Errored`     | type     | A `Result` known to have succeeded or failed                       |
+| `SafePromise<T, E>`        | type     | A promise of a `Result` that never rejects, with `.unwrap()`       |
+| `Safe<E>`                  | type     | The type of a `safe` whose errors are `E`                          |
+| `SafeOf<R, E>`             | type     | What `safe` returns for a function returning `R`                   |
+| `Convert<E>`               | type     | `(thrown: unknown) => E`, what `createSafe` takes                  |
+| `RetryPolicy`              | type     | A retry policy written in full                                     |
+| `RetryPolicyShorthand`     | type     | A retry policy as `"3x/500ms/2/5s"`                                |
+| `Duration`, `DurationText` | type     | `"500ms"`, `"1.5m"`, or a number of milliseconds                   |
 
 When a function's return type doesn't say whether it is a promise (`unknown`, or a generic `T`),
 `safe` returns `Result | SafePromise`; `await` it and you get a `Result` either way.
