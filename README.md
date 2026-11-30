@@ -97,18 +97,8 @@ const report = await safe(async () => {
 ### Read a Result
 
 A `Result<T, E>` holds a value `T` or an error `E` (an `Error` unless you choose otherwise). Its
-methods are Rust's, in camelCase:
-
-| Method             | Gives                                                                |
-| ------------------ | -------------------------------------------------------------------- |
-| `isErr()`          | `true` on a failure; narrows the result, so `err()` is then an `E`   |
-| `isOk()`           | `true` on a success; `err()` is then `undefined`                     |
-| `ok()`             | the value, or `undefined` on a failure                               |
-| `err()`            | the error, or `undefined` on a success                               |
-| `unwrap()`         | the value, or throws the error                                       |
-| `expect("saving")` | the value, or throws `Error("saving")` with the error as its `cause` |
-| `unwrapOr(guest)`  | the value, or `guest` on a failure; never throws                     |
-| `unwrapOrElse(fn)` | the value, or `fn(error)` on a failure: a fallback from the error    |
+methods are [Rust's](https://doc.rust-lang.org/std/result/enum.Result.html), in camelCase:
+`is_err` is `isErr()`, `unwrap_or` is `unwrapOr()`.
 
 ```ts
 const order = await safe(placeOrder(cart));
