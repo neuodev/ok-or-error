@@ -2,6 +2,7 @@
 	"name": "ok-or-error",
 	"version": "0.1.0",
 	"description": "Failures as values instead of try/catch: one function, safe, typed by what it is given, with retries.",
+	"license": "MIT",
 	"type": "module",
 	"packageManager": "pnpm@12.16.1",
 	"engines": {
