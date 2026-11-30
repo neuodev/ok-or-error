@@ -1,23 +1,12 @@
 # Working agreements
 
-> **Design migration in progress.** The UI is moving from the old design to [DESIGN.md](DESIGN.md),
-> the design we are heading toward. Much of the UI still uses the old one. Whenever your work
-> touches a UI component that still uses it, migrate that component to DESIGN.md in the same
-> change, without being asked. Never build new UI in the old design.
+## The package
 
-## Product principles
-
-- **Agents first:** whatever a person can do in xhire, an agent can do for them, so we ship many
-  tools. Our agent (the Temporal workflow, its tools in `engine/src/agent/tools/`) and our MCP
-  server (`web/src/mcp/tools/`, for Claude, ChatGPT or any MCP client) each get a tool for every
-  action in the dashboard, built on the same models (`@xhire/db`), never a copy. A change that adds
-  or changes an action anywhere does the same in the other two. Keeping one from agents is the
-  person asking's call, never a gap left by default.
-
-## Workspaces
-
-The workspaces, what each one is and how to run their scripts are in
-[README.md](README.md#workspaces). Read it before working in one.
+- `maybe-error` is a TypeScript package published to npm: `safe` and the types it returns. Its
+  public surface is what `src/index.ts` exports; anything else in `src/` is internal and may change.
+- It runs in Node, Workers and browsers, so `src/` assumes no runtime's globals (`tsconfig.json`,
+  `types: []`): a global it needs is declared where it is used (`setTimeout` in `src/time.ts`).
+- A change to the public surface is a breaking change unless it only adds (see commits, below).
 
 ## Code style
 
@@ -29,91 +18,52 @@ The workspaces, what each one is and how to run their scripts are in
   JSDoc block at its top.
 - Document inside bodies the same way: each group of lines that computes or decides something gets
   a JSDoc block directly above it, saying what it is, with an example in real values for every
-  calculation (`4 steps → (1200 − 2 × 80 − 3 × 60) / 4 = 215 px`). A body too long to document this
-  way is split into small named functions. `//` is only for a one-line aside (a tool directive, a
-  pointer elsewhere).
-- We are mid-migration: much of the code predates these rules, so it can mislead as a reference. Use
-  `engine/scripts/plan.ts` for now. A change that touches a file brings its whole documentation up to
-  them (docs, examples, bodies documented group by group) in the same change, ahead of the change itself.
-- Tests come in three types, each in its own folder mirroring the source tree file for file:
-  `src/models/jobs.ts` is tested in `test/unit/models/jobs.test.ts`,
-  `test/integration/models/jobs.test.ts` and `test/e2e/models/jobs.test.ts`. Helpers shared by tests
-  sit in `test/`, named for what they make (`test/db.ts`).
-- 100% test coverage per test type, whatever it costs: unit, integration and e2e tests each cover
-  all of `src/` on their own, and each writes its own coverage report that fails the run below 100%
-  (`thresholds: { 100: true }`): three reports per workspace. A new workspace ships with all three.
-  The engine's Temporal workflows run in a sandbox V8 coverage cannot see, so their e2e coverage is
-  reported with Temporal's `@temporalio/nyc-test-coverage`.
+  calculation (`"1.5m" → 1.5 × 60,000 = 90,000`). A body too long to document this way is split into
+  small named functions. `//` is only for a one-line aside (a tool directive, a pointer elsewhere).
+  `src/retry.ts` shows the style.
+- Tests mirror `src/` file for file: `src/safe.ts` is tested in `test/safe.test.ts`. Helpers shared
+  by tests sit in `test/`, named for what they make (`test/flaky.ts`).
+- 100% test coverage, whatever it costs: the run fails below 100% (`thresholds: { 100: true }`).
 - Test the code as it is: writing tests never changes `src/`, neither a test-only setting nor a type
   reshaped for a test's sake. A branch the rules above leave out of reach is raised with the person
   asking, not worked around in the source.
-- Never mock a local module: our own code always runs in tests. Any third-party module may be faked,
-  paid APIs included, in every test type.
-- Never write Arabic in code: sources, tests and comments are in English. Arabic copy lives in
-  `web/messages/ar.json`.
+- Never mock a local module: our own code always runs in tests. Any third-party module may be faked.
+- Never write Arabic in code: sources, tests and comments are in English.
 - Prefer declarative code to imperative code.
-- Logic over arrays and objects is written declaratively with [remeda](https://remedajs.com)'s utils
-  (`pipe`, `filter`, `pickBy`, `firstBy`, `times`…): never a loop, `reduce` or helper of our own that
-  one of them already is. `containers/src/pool.ts` shows the style.
+- Logic over arrays and objects is written declaratively with the built-ins (`map`, `filter`,
+  `find`, `some`…): never a loop or `reduce`. Repeating until something holds is a recursive
+  function (`attemptFrom` in `src/retry.ts`).
 - No magic numbers. A number that means something (a threshold, a limit, a unit) is a named constant
   whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never `if (gap > 6)`. Plain
   arithmetic needs no name (`i + 1`, halving for a median).
-- Enum values are lower kebab-case everywhere: TypeScript unions, Go constants' string values, SQL
-  `CHECK`s, JSON payloads and API parameters (`full-time`, `awaiting-approval`, `in-progress`; never
-  `full_time` or `InProgress`).
-- File names are a single lower-case word; the folder carries the context (`auth/appearance.ts`, not
-  `clerk-appearance.ts`). When one word can't say what the file is, nest it under folders that do:
-  `docs/interview/technical/plan.md`, not `docs/technical.md`. The only exceptions are names a
-  framework or tool fixes: `not-found.tsx`, `next.config.ts`, Go's `_test.go`.
-- A function's name says clearly what it does: `askSonnet`, `writeJson`; never `attempt`, `keep`.
-- Fields, parameters and tool inputs are named with one word when one says it; the type or object
+- Enum values are lower kebab-case everywhere: TypeScript unions and string values
+  (`full-time`, `in-progress`; never `full_time` or `InProgress`).
+- File names are a single lower-case word; the folder carries the context. When one word can't say
+  what the file is, nest it under folders that do. The only exceptions are names a tool fixes:
+  `vitest.config.ts`.
+- A function's name says clearly what it does: `settleCall`, `retryInterval`; never `attempt`, `keep`.
+- Fields, parameters and options are named with one word when one says it; the type or object
   carries the context: an edit is `{ old, new, all: true }`, not `{ oldText, newText, replaceAll: true }`.
   When one word can't say it, nest the fields that share a word under it:
   `{ instructions: { md, html } }`, not `{ instructionsMd, instructionsHtml }`.
 - A map (a `Record` or `Map`, field, parameter, variable or constant) is named for its value and its
-  key, `<value>By<key>`, the value singular, ahead of the one-word rule above: `phaseByApplication`,
-  `capByStage`, `PRICE_BY_STAGE`; never `phases`, `caps`, `STAGE_PRICES`.
-
-## Backend
-
-- **Addresses are code:** services' URLs and our Cloudflare account, D1 and bucket live in
-  `packages/common/src/hosts.ts`, per environment (`hosts()`, by `env()`: localhost in development,
-  `*.xhire.net` in production). Environment variables hold only secrets.
-- **Temporal:** minimise workflow queries. A query is answered by a workflow worker, which replays
-  the run's history when it is not cached: its cost grows with the run, and it takes the worker slots
-  that move workflows forward. Read state where it is written instead: D1, which activities update,
-  or the run's history, read directly (`handle.fetchHistory()`).
-- **Database:** a value's rules live in zod, not in the SQL schema: no new `CHECK`, and a migration
-  touching a table moves that table's existing `CHECK`s into the zod schema every write to it parses
-  through, rebuilding it. `UNIQUE` indexes and foreign keys stay in SQL, as zod cannot hold them
-  against concurrent writers.
-- **Models:** every request to a model (Claude, Clef) keeps what it sends in R2, in a folder of its
-  own in the `prompts/` of the part of the application it is about, before it is sent, so a request
-  that fails or is refused is kept as well as one that answers: they are what we debug from. For
-  Clef, the text (`prompt.txt`), the questions (`questions.json`) and its answer (`answer.json`); for
-  Claude, the text, its schema (`schema.json`) and the whole request as sent, one per attempt or
-  turn. Every key is named in `packages/common/src/storage.ts`. A new call to a model does the same.
+  key, `<value>By<key>`, the value singular, ahead of the one-word rule above: `MS_BY_UNIT`; never
+  `UNIT_MS`.
 
 ## Tools
 
 - Author files with the Write and Edit tools, never Bash heredocs, `sed -i` or `echo >`. Bash is for
-  running things: builds, tests, git, searches. Never `npx`: run a workspace's binary with
-  `pnpm exec` from inside it (`cd containers && pnpm exec wrangler …`).
-- Never start a dev server (`pnpm dev`, `pnpm web dev`, `next dev`, `wrangler dev`) or the local
-  stack. The user runs them; verify with typecheck, tests and lint, and hand them the command for
-  anything that needs the app running.
+  running things: builds, tests, git, searches. Never `npx`: run a binary with `pnpm exec`.
+- Verify a change with `pnpm typecheck`, `pnpm test` and `pnpm lint`; `pnpm build` when it touches
+  what is published (`src/`, `tsconfig.json`, `package.json`).
 - Run anything that takes a while (tests, typechecking, linting, builds) in the background, and keep
   working on the tasks left, or take the user's next message, while it runs. Never sit waiting on
   it; read its result once it finishes.
-- Look at pages (a Storybook build, a screenshot) in headless Chrome, never a window on the user's
-  screen, and close the browser the moment you are done looking (Playwright's `browser_close`).
-  Stop any static server you started for it at the same time.
 
 ## Docs and tickets
 
 - A doc (any Markdown file we write) never exceeds 250 lines, whatever it costs. When an addition
   would push it past, tighten or cut what is there, or split a topic into its own file next to it.
-  Vendored docs (`video/.agents/skills/`) are exempt.
 - Keep only what a reader needs to understand and decide: the rules, the reasons behind them, and an
   example for every calculation. No filler, no repetition, and nothing the code or git history
   already says.
@@ -125,112 +75,56 @@ The workspaces, what each one is and how to run their scripts are in
 
 ## TypeScript
 
-- Import local modules through `@/` with no extension: `@/config`, not `./config.js`.
+- Import local modules through `@/` with no extension: `@/result`, not `./result.js`. Tests import
+  their helpers through `@test/`: `@test/flaky`.
 - A single-statement `if` goes on one line, without braces:
-  `if (!value) throw new Error("TEMPORAL_API_KEY must be set");`
+  `if (ms === null) throw new Error(\`Not a duration: "${duration}"\`);`
 - A condition never does the work it tests. A call that changes something or is awaited goes into a
   `const` named for what it answers, and the `if` or ternary reads that name:
   `const applied = state.apply(signal, payload); if (!applied) log.info(…);`, never
-  `if (!state.apply(signal, payload))` or `if (!(await models.dev.isScreeningDone(id)))`. A check
-  that only reads a value (`isIdle(phase)`, `result.errored()`) may stay inline.
+  `if (!state.apply(signal, payload))`. A check that only reads a value (`isThenable(value)`,
+  `result.errored()`) may stay inline.
 - No placeholder fallbacks (`?? ""`, `|| 0`) to paper over a missing value. Handle the missing case
   explicitly, or return `null` and let the caller decide.
-- Use `safe` from `@xhire/common` instead of ad-hoc `try`/`catch`. One call that already returns a
-  promise is `safe(save(row))`, never `safe(() => save(row))`; a function is for a block of several
-  statements, one handed in as a value, or trying again with a policy: `safe(() => save(row), policy)`.
-- Never cast (`as T`). Parse unknown data with a strict zod schema (`z.strictObject`) and derive the
-  type from it (`z.infer<typeof Schema>`), not the other way round.
-- An id is never a plain `string`: each kind has a branded schema in `packages/common/src/ids.ts`
-  (`InterviewIdSchema`, `InterviewId`), parsed where the string enters: a request, a row, a signal.
-  `interviewId: InterviewId`, `Record<ApplicationId, Phase>`; only Kysely's table types stay `string`.
+- No ad-hoc `try`/`catch` outside `src/settle.ts`, the one place that turns throws into Results:
+  everywhere else, `safe`. One call that already returns a promise is `safe(save(row))`, never
+  `safe(() => save(row))`; a function is for a block of several statements, one handed in as a value,
+  or trying again with a policy: `safe(() => save(row), policy)`.
+- Never cast (`as T`). Narrow unknown data with a type guard that checks it (`isThenable`), and
+  derive types from values (`(typeof UNITS)[number]`), not the other way round.
 - Never read an array or tuple by position with brackets: no `items[0]`, `items[i]`, or `entry[1]`
   on an `Object.entries` pair, not even when the type says it is there. Use `.at(i)` and handle the
   `undefined` it can return, or destructure (`const [key, value] = entry`). Brackets are for
-  records' keys only (`answers[id]`).
-- Minimise destructuring. Read an object's field where it is used (`interview.id`), never unpack it
-  into locals first (`const { id, chargeId } = interview`). Destructure only a tuple's items (above)
-  and a function's object parameter.
+  records' keys only (`MS_BY_UNIT[unit]`).
+- Minimise destructuring. Read an object's field where it is used (`policy.maximumAttempts`), never
+  unpack it into locals first. Destructure only a tuple's items (above) and a function's object
+  parameter.
 - More than three parameters, or two or more with a boolean or number among them, become one object
-  parameter: `saveDraft({ orgId, createdBy, id, draft })`.
+  parameter: `retryInterval({ policy, attempt })`.
 - A ternary is only for a simple expression that fits on one line. Anything longer (nested,
-  multi-line, JSX branches, an `await` inside) becomes a small function or component with early returns.
-
-## React
-
-- Compose declaratively: a component reads as its parts (`<Header />`, `<Messages />`,
-  `<Composer />`), and each part decides itself whether to render.
-- No `&&` or ternaries in JSX; branch with flat early-return `if`s.
-- A `.map` renders one component per item: `items.map((item) => <Item key={…} item={item} />)`,
-  never inline markup.
-- Shared UI (e.g. `Assistant`) takes what varies as props and embeds anywhere.
-- Classes that vary by a prop or state are `cva` variants: `className={gap({ edge })}`, never a
-  record of class strings (`GAPS[edge]`), a ternary or a template string to pick them; a type naming
-  the variants derives from it (`VariantProps<typeof gap>["edge"]`).
-- Loading is a skeleton (`components/common/skeleton.tsx`) in the shape of the content on its way,
-  never a spinner or "Loading…" text; keep that text for screen readers only (`sr-only`).
-- A page's tabs are a `?tab=` on its one route, never a route each. It reads only the open tab, in
-  `<Suspense key={tab} fallback={<Skeleton />}>`, awaiting nothing above it but the address, as
-  `loading.tsx` does not fire on a query change: `app/admin/companies/[id]/page.tsx`.
-- No `{/* … */}` comments in JSX. Explain markup in a comment above the component, or move the
-  commented part into a small component whose name says it.
-- Every UI component has a Storybook story beside it (`call/orb.tsx` → `call/orb.stories.tsx`)
-  covering every state it can be in: each variant and size (small, large…), empty, loading, error,
-  long content, each its own story or a control. A change that touches a component with no story
-  adds one; languages and themes come from the toolbar.
-
-## Design and web
-
-- All UI must follow [DESIGN.md](DESIGN.md): its colours, typography, radii, spacing and components,
-  and its do's and don'ts. Use its tokens instead of ad-hoc values, and read it before building or
-  changing any screen.
-- The logo lives in [brand/](brand/README.md). In the web app, use `Logo` and `Mark` from
-  `web/src/components/logo.tsx`, never a hand-drawn copy.
-- Users never join from a phone or tablet: we expect professional knowledge workers on a computer.
-- Every user-facing string exists in both `web/messages/ar.json` and `web/messages/en.json`. Arabic
-  is the default locale.
-- All copy follows [VOICE.md](VOICE.md): our positioning, the 80/20 Arabic rule and its word list.
-  Read it before writing or changing any string.
-- The locale never appears in the URL. It lives in the `locale` cookie, falling back to
-  `Accept-Language`, then Arabic (`web/src/i18n`).
-- Arabic is right-to-left: use logical Tailwind utilities (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`,
-  `end-*`, `text-start`), never `ml-*`, `mr-*`, `left-*`, `right-*`, `text-left`.
-- Cookie names are lower kebab-case (`locale`, `onboarding-step`).
-- A placeholder is a sample of what goes in the field, in its format (an email field shows an email,
-  a URL field a URL), never a prefixed example or an instruction.
-- Every number shown to the user is formatted with Western digits, placeholders included: `20,000`,
-  never `20000`. Number inputs format as they are typed, with `react-number-format`.
-- Every feature ships with its analytics: a `data-track` id on each new button and link, and an
-  event in `web/src/analytics/client.ts` for anything else worth measuring.
-- Other apps write the blog's posts over Micropub, a contract they rely on:
-  [docs/micropub.md](docs/micropub.md). A change to how posts are written or read there updates it.
+  multi-line, an `await` inside) becomes a small function with early returns.
 
 ## Dependencies and commits
 
-- Pin exact versions (`"zod": "4.6.5"`, never `^` or `~`), so every upgrade is a deliberate manifest
-  change. `savePrefix: ""` makes `pnpm add` do this; hand edits must too.
-- Depend on other workspace packages with `"workspace:*"`.
-- [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <summary>`, e.g.
-  `feat(engine): score candidates after each interview`. Types: `feat`, `fix`, `docs`, `refactor`,
-  `perf`, `test`, `build`, `ci`, `chore`.
-- Scope a change to its workspace when it stays inside one; omit the scope when it spans several.
+- No runtime dependencies: `dependencies` stays empty, so the package installs nothing else. What a
+  dependency would do is written in `src/`; tooling (TypeScript, Vitest, Biome) is a dev dependency.
+- Pin exact versions (`"vitest": "4.1.11"`, never `^` or `~`), so every upgrade is a deliberate
+  manifest change. `savePrefix: ""` (`pnpm-workspace.yaml`) makes `pnpm add` do this; hand edits
+  must too.
+- Never mention the agent that co-authored a change: no `Co-Authored-By` trailer, no "Generated
+  with …" line, in commits, pull requests, issues, comments or code.
+- [Conventional Commits](https://www.conventionalcommits.org/): `<type>: <summary>`, e.g.
+  `feat: retry with a backoff policy`. Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`,
+  `build`, `ci`, `chore`.
 - Summary in the imperative mood, lower case, no trailing period.
-- Mark breaking changes with `!` after the type/scope and a `BREAKING CHANGE:` footer.
+- Mark breaking changes with `!` after the type and a `BREAKING CHANGE:` footer.
+- Commit in logical commits as the work goes, never one commit for everything: each holds one
+  change with its tests, and passes typecheck, tests and lint on its own.
 - Never commit to `main`. Before the first commit of a change, create a branch for it off `main`
-  (`git switch -c feat/waitlist-onboarding`), named `<type>/<short-kebab-summary>` after the
-  change's commit type, and commit there.
+  (`git switch -c feat/retry-jitter`), named `<type>/<short-kebab-summary>` after the change's commit
+  type, and commit there.
 - Never push; pushing is the user's call. Changes reach `main` only through a merged pull request.
 - Build a larger feature in stages, laid out up front. Finish one stage, verify it (typecheck, tests,
   lint), and stop for the user's review. Commit it alone once they approve, then start the next, so
   a reviewer can follow the change commit by commit. Work from a later stage stays out of the
   current commit.
-
-<!-- BEGIN:turborepo-agent-rules -->
-
-# This is NOT the Turborepo you know
-
-Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
-
-Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
-
-This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
-<!-- END:turborepo-agent-rules -->
