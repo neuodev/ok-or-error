@@ -2,6 +2,7 @@
  * Lengths of time, written with their unit where they are set, and waiting one out. Read here
  * rather than by a dependency, as the package has none.
  */
+import { readNumber } from "@/number";
 
 /** The units a duration is written in, "ms" first, so "500ms" is never read as 500m and an "s". */
 const UNITS = ["ms", "s", "m", "h", "d"] as const;
@@ -38,7 +39,10 @@ const MS_BY_UNIT: Record<Unit, number> = {
  * setting says its unit where it is written:
  *   "500ms", "2s", "1.5m", "1h", "1d"   or   2_000
  */
-export type Duration = `${number}${Unit}` | number;
+export type Duration = DurationText | number;
+
+/** A duration written as text: a number followed by its unit, with no space: "500ms", "1.5m". */
+export type DurationText = `${number}${Unit}`;
 
 /**
  * A duration in milliseconds. A string its type rules out, which only untyped code can pass,
@@ -58,17 +62,15 @@ export function toMs(duration: Duration): number {
  *   "1.5m" → unit "m", amount "1.5" → 1.5 × 60,000 = 90,000
  *   "soon" → no unit → null;  "ms" → no amount → null;  "fasts" → "fast" is no number → null
  */
-function readDuration(text: string): number | null {
+export function readDuration(text: string): number | null {
 	const unit = UNITS.find((candidate) => text.endsWith(candidate));
 	if (unit === undefined) return null;
 
-	/** What comes before the unit; Number would read an empty one as 0, so it is ruled out first. */
-	const amount = text.slice(0, -unit.length);
-	if (amount === "") return null;
-	const value = Number(amount);
-	if (Number.isNaN(value)) return null;
+	/** What comes before the unit: "1.5" in "1.5m". */
+	const amount = readNumber(text.slice(0, -unit.length));
+	if (amount === null) return null;
 
-	return value * MS_BY_UNIT[unit];
+	return amount * MS_BY_UNIT[unit];
 }
 
 /**

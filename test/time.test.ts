@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type Duration, sleep, toMs } from "@/time";
+import { type Duration, readDuration, sleep, toMs } from "@/time";
+
+describe("readDuration", () => {
+	it("reads text with its unit into milliseconds", () => {
+		// 1.5 × 60,000; 2 × 1,000.
+		expect(["1.5m", "2s"].map(readDuration)).toEqual([90_000, 2_000]);
+	});
+
+	it("gives null for text with no unit, no amount, a blank amount, or one that is no number", () => {
+		expect(["1000", "ms", " s", "fasts"].map(readDuration)).toEqual([null, null, null, null]);
+	});
+});
 
 describe("toMs", () => {
 	it("takes a number as milliseconds already", () => {

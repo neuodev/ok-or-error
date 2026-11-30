@@ -1,6 +1,6 @@
 import { buildFlaky } from "@test/flaky";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RetryPolicy } from "@/retry";
+import type { RetryPolicy } from "@/policy";
 import { safe } from "@/safe";
 
 describe("safe, given a function", () => {
@@ -109,6 +109,16 @@ describe("safe, given a function and a policy", () => {
 		expect((await retried).unwrap()).toBe("done");
 		expect(flaky.calls.count).toBe(2);
 	});
+
+	it("tries again as a shorthand policy says", async () => {
+		const flaky = buildFlaky(1);
+
+		const retried = safe(flaky.fn, "2/1s/1/1s");
+		await vi.advanceTimersByTimeAsync(1_000);
+
+		expect((await retried).unwrap()).toBe("done");
+		expect(flaky.calls.count).toBe(2);
+	});
 });
 
 describe("safe's types", () => {
@@ -147,5 +157,15 @@ describe("safe's types", () => {
 		safe(Promise.resolve(1), policy);
 		// @ts-expect-error only what returns a promise can wait between attempts
 		safe(() => 1, policy);
+	});
+
+	it("takes a shorthand only with every part, and units on its intervals", async () => {
+		const call = async () => 1;
+
+		expect(await safe(call, "1/1s/1/1s").unwrap()).toBe(1);
+		// @ts-expect-error the maximum interval is missing
+		expect(() => safe(call, "1/1s/1")).toThrow("Not a retry policy");
+		// @ts-expect-error an interval needs its unit
+		expect(() => safe(call, "1/1000/1/1s")).toThrow("Not a retry policy");
 	});
 });

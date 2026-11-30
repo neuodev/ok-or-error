@@ -1,6 +1,7 @@
 import { buildEager, buildFlaky } from "@test/flaky";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type RetryPolicy, retry } from "@/retry";
+import type { RetryPolicy } from "@/policy";
+import { retry } from "@/retry";
 
 /** Three attempts, 500 ms after the first failure, doubling, up to 5 s. */
 const POLICY: RetryPolicy = {
@@ -107,5 +108,32 @@ describe("retry", () => {
 		await vi.advanceTimersByTimeAsync(1);
 
 		expect((await retried).unwrap()).toBe("done");
+	});
+
+	it("takes the policy as a shorthand", async () => {
+		const flaky = buildFlaky(3);
+
+		const retried = retry(flaky.fn, "5/1m/2/2m");
+		// 1 min after the 1st failure, then 1 × 2 = 2 min, then 2 × 2 = 4 held at 2 min.
+		await vi.advanceTimersByTimeAsync(60_000 + 120_000);
+		expect(flaky.calls.count).toBe(3);
+		await vi.advanceTimersByTimeAsync(119_999);
+		expect(flaky.calls.count).toBe(3);
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect((await retried).unwrap()).toBe("done");
+		expect(flaky.calls.count).toBe(4);
+	});
+
+	it("throws at once for an invalid policy, never calling the function", () => {
+		const flaky = buildFlaky(0);
+
+		// @ts-expect-error untyped code can pass any string
+		expect(() => retry(flaky.fn, "5/1m/2")).toThrow('Not a retry policy: "5/1m/2"');
+		// @ts-expect-error untyped code can pass any string
+		expect(() => retry(flaky.fn, { ...POLICY, initialInterval: "soon" })).toThrow(
+			'Not a duration: "soon"',
+		);
+		expect(flaky.calls.count).toBe(0);
 	});
 });
