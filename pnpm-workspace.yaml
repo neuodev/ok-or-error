@@ -1,0 +1,2 @@
+# `pnpm add` saves exact versions instead of ^ ranges (see AGENTS.md).
+savePrefix: ""

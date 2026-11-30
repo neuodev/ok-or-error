@@ -1,0 +1,37 @@
+{
+	"name": "maybe-error",
+	"version": "0.1.0",
+	"description": "Failures as values instead of try/catch: one function, safe, typed by what it is given, with retries.",
+	"type": "module",
+	"packageManager": "pnpm@12.16.1",
+	"engines": {
+		"node": ">=20"
+	},
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"src"
+	],
+	"scripts": {
+		"build": "rm -rf dist && tsc && tsc-alias",
+		"clean": "rm -rf dist coverage",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
+		"lint": "biome check .",
+		"format": "biome check --write .",
+		"test": "vitest run --coverage"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.5.14",
+		"@types/node": "24.19.0",
+		"@vitest/coverage-v8": "4.1.11",
+		"tsc-alias": "1.9.5",
+		"typescript": "7.0.2",
+		"vitest": "4.1.11"
+	}
+}
