@@ -89,6 +89,17 @@ export class Result<T, E extends Error = Error> {
 	}
 
 	/**
+	 * A Result of what `fn` makes of the error, or the same success, `fn` never called. Unlike Rust's,
+	 * the new error must be an Error too, as every Result's is. What `fn` throws escapes:
+	 *   err(reset).mapErr((e) => new HttpError(503, { cause: e }))  → err(HttpError 503)
+	 *   ok(1).mapErr((e) => new HttpError(503))                     → ok(1), fn never called
+	 */
+	mapErr<F extends Error>(fn: (error: E) => F): Result<T, F> {
+		if (this.outcome.ok) return Result.ok(this.outcome.value);
+		return Result.err(fn(this.outcome.error));
+	}
+
+	/**
 	 * The value; undefined on a failure, as Rust's ok gives None. A success whose value is itself
 	 * undefined gives undefined too, so isOk() is what tells them apart:
 	 *   ok(1).ok()          → 1

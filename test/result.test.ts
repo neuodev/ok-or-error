@@ -47,6 +47,15 @@ describe("Result.ok", () => {
 		expect(name.unwrap()).toBe("Ada");
 	});
 
+	it("keeps the same value through mapErr, never calling its function", () => {
+		const toHttp = vi.fn((error: Error) => new HttpError(503, { cause: error }));
+
+		const mapped = Result.ok(1).mapErr(toHttp);
+
+		expect(mapped.unwrap()).toBe(1);
+		expect(toHttp).not.toHaveBeenCalled();
+	});
+
 	it("lets what map's function throws escape", () => {
 		expect(() =>
 			Result.ok(1).map(() => {
@@ -82,6 +91,28 @@ describe("Result.err", () => {
 
 		expect(mapped.err()).toBe(boom);
 		expect(double).not.toHaveBeenCalled();
+	});
+
+	it("maps the error into a new Result, of the Error type mapErr's function returns", () => {
+		const reset = new Error("reset");
+
+		const mapped = Result.err<number>(reset).mapErr(
+			(error) => new HttpError(503, { cause: error }),
+		);
+
+		if (!mapped.isErr()) throw new Error("expected a failure");
+		// Compiles only because mapErr made the error an HttpError.
+		const status: number = mapped.err().status;
+		expect(status).toBe(503);
+		expect(mapped.err().cause).toBe(reset);
+	});
+
+	it("lets what mapErr's function throws escape", () => {
+		expect(() =>
+			Result.err(new Error("boom")).mapErr(() => {
+				throw new Error("no mapping");
+			}),
+		).toThrow("no mapping");
 	});
 
 	it("gives the fallback from unwrapOr, never throwing", () => {

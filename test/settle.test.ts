@@ -128,6 +128,25 @@ describe("buildSafePromise", () => {
 		expect(double).not.toHaveBeenCalled();
 	});
 
+	it("maps the error in one step, into a SafePromise whose methods chain", async () => {
+		const offline = new Error("offline");
+
+		const mapped = settle(Promise.reject(offline), toError).mapErr(
+			(error) => new HttpError(503, { cause: error }),
+		);
+
+		// Compiles only because mapErr made the error an HttpError.
+		const status: number | undefined = (await mapped).err()?.status;
+		expect(status).toBe(503);
+		await expect(mapped.unwrapOr("cached")).resolves.toBe("cached");
+	});
+
+	it("keeps the same value through mapErr", async () => {
+		const mapped = settle(Promise.resolve(1), toError).mapErr(() => new HttpError(503));
+
+		await expect(mapped.unwrap()).resolves.toBe(1);
+	});
+
 	it("rejects with what map's function throws, its only way to reject", async () => {
 		const mapped = settle(Promise.resolve(1), toError).map(() => {
 			throw new Error("boom");
