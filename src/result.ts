@@ -51,6 +51,19 @@ export class Result<T, E extends Error = Error> {
 	}
 
 	/**
+	 * The value, or `fallback` on a failure, never throwing. The fallback may be of another type
+	 * than the value, which TypeScript, unlike Rust, can say: a `Result<User>` with a `null`
+	 * fallback gives a `User | null`.
+	 *   ok(1).unwrapOr(0)          → 1
+	 *   err(boom).unwrapOr(0)      → 0
+	 *   err(boom).unwrapOr(null)   → null
+	 */
+	unwrapOr<U = T>(fallback: U): T | U {
+		if (this.outcome.ok) return this.outcome.value;
+		return fallback;
+	}
+
+	/**
 	 * The value; undefined on a failure, as Rust's ok gives None. A success whose value is itself
 	 * undefined gives undefined too, so isOk() is what tells them apart:
 	 *   ok(1).ok()          → 1

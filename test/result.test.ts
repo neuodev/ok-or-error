@@ -32,6 +32,10 @@ describe("Result.ok", () => {
 	it("gives the value when expected, as nothing failed", () => {
 		expect(Result.ok("saved").expect("saving")).toBe("saved");
 	});
+
+	it("gives the value, not the fallback, from unwrapOr", () => {
+		expect(Result.ok(1).unwrapOr(0)).toBe(1);
+	});
 });
 
 describe("Result.err", () => {
@@ -43,6 +47,16 @@ describe("Result.err", () => {
 		expect(result.isOk()).toBe(false);
 		expect(result.err()).toBe(boom);
 		expect(result.ok()).toBeUndefined();
+	});
+
+	it("gives the fallback from unwrapOr, never throwing", () => {
+		expect(Result.err<number>(new Error("boom")).unwrapOr(0)).toBe(0);
+	});
+
+	it("takes a fallback of another type than the value, and says so by its type", () => {
+		const fallen: number | null = Result.err<number>(new Error("boom")).unwrapOr(null);
+
+		expect(fallen).toBeNull();
 	});
 
 	it("throws the error itself when unwrapped", () => {

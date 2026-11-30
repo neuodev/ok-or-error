@@ -11,6 +11,8 @@ export type SafePromise<T, E extends Error = Error> = Promise<Result<T, E>> & {
 	unwrap(): Promise<T>;
 	/** The value, or a rejection with Error(message), the error its cause, as Result's expect. */
 	expect(message: string): Promise<T>;
+	/** The value, or `fallback` on a failure, as Result's unwrapOr; it never rejects. */
+	unwrapOr<U = T>(fallback: U): Promise<T | U>;
 	/** The value, or undefined on a failure, as Result's ok. */
 	ok(): Promise<T | undefined>;
 };
@@ -47,6 +49,7 @@ export function buildSafePromise<T, E extends Error>(
 	return Object.assign(settled, {
 		unwrap: () => settled.then((result) => result.unwrap()),
 		expect: (message: string) => settled.then((result) => result.expect(message)),
+		unwrapOr: <U = T>(fallback: U) => settled.then((result) => result.unwrapOr(fallback)),
 		ok: () => settled.then((result) => result.ok()),
 	});
 }

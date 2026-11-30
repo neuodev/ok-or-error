@@ -107,6 +107,7 @@ methods are Rust's, in camelCase:
 | `err()`            | the error, or `undefined` on a success                               |
 | `unwrap()`         | the value, or throws the error                                       |
 | `expect("saving")` | the value, or throws `Error("saving")` with the error as its `cause` |
+| `unwrapOr(guest)`  | the value, or `guest` on a failure; never throws                     |
 
 ```ts
 const order = await safe(placeOrder(cart));
@@ -202,7 +203,7 @@ already included. It must not throw: what it throws escapes `safe`.
 | `createSafe(convert)`      | function | Makes a `safe` whose errors are the type `convert` returns         |
 | `Result<T, E>`             | type     | A value `T` or an error `E`; results come from `safe`, never `new` |
 | `Ok`, `Err`                | type     | A `Result` known to have succeeded or failed                       |
-| `SafePromise<T, E>`        | type     | A promise of a `Result` that never rejects, with `.unwrap()`, `.expect()` and `.ok()` |
+| `SafePromise<T, E>`        | type     | A promise of a `Result` that never rejects, with `.unwrap()`, `.expect()`, `.unwrapOr()` and `.ok()` |
 | `Safe<E>`                  | type     | The type of a `safe` whose errors are `E`                          |
 | `SafeOf<R, E>`             | type     | What `safe` returns for a function returning `R`                   |
 | `Convert<E>`               | type     | `(thrown: unknown) => E`, what `createSafe` takes                  |
@@ -215,7 +216,7 @@ When a function's return type doesn't say whether it is a promise (`unknown`, or
 
 ## Design decisions
 
-- **Rust's names.** `isErr`, `ok`, `err`, `unwrap`, `expect`: Rust's `Result` methods, in camelCase, so
+- **Rust's names.** `isErr`, `ok`, `err`, `unwrap`, `expect`, `unwrapOr`: Rust's `Result` methods, in camelCase, so
   they read the same to anyone who knows Rust.
 - **Methods, not a tagged union.** `result.isErr()` narrows like a discriminant, and `unwrap()`
   reads well at a boundary where a failure should just propagate.

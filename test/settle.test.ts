@@ -95,12 +95,15 @@ describe("buildSafePromise", () => {
 		await expect(safePromise.unwrap()).resolves.toBe(1);
 		await expect(safePromise.expect("counting")).resolves.toBe(1);
 		await expect(safePromise.ok()).resolves.toBe(1);
+		await expect(safePromise.unwrapOr(0)).resolves.toBe(1);
 	});
 
-	it("gives undefined from ok() in one step on a failure, never rejecting", async () => {
+	it("gives undefined from ok(), or the fallback from unwrapOr, in one step on a failure, never rejecting", async () => {
 		const settled = settle(Promise.reject(new Error("no")), toError);
 
 		await expect(settled.ok()).resolves.toBeUndefined();
+		const fallen: Promise<string | null> = settled.unwrapOr(null);
+		await expect(fallen).resolves.toBeNull();
 	});
 });
 
